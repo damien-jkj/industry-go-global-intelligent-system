@@ -1,0 +1,68 @@
+"""Read-only evidence API. No implicit policy approval or model calls."""
+import json
+from pathlib import Path
+from .scope import Industry
+from typing import Literal
+from fastapi import FastAPI, HTTPException, Query, Depends
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
+from .store import read_sources,current_user
+from .routes import router
+from .update_routes import router as update_router
+from .discovery_routes import router as discovery_router
+from .academic_routes import router as academic_router
+
+DATA = Path(__file__).resolve().parents[1] / 'data' / 'sources.json'
+app = FastAPI(title='Go Global Evidence API', version='0.1.0')
+app.add_middleware(CORSMiddleware, allow_origins=['http://127.0.0.1:5173','http://localhost:5173'], allow_methods=['GET','POST','PUT'], allow_headers=['Content-Type','Authorization'])
+
+def records():
+    return read_sources()
+
+@app.get('/api/health')
+def health():
+    return {'status':'ok','mode':'curated_snapshot','model_enabled':False}
+
+@app.get('/api/sources')
+def sources(country: str | None = None, industry: Industry | None = None,
+            curation: Literal['ai','manual'] | None = None, kind: Literal['市场数据','政策公告','业务指引','学术研究与行业调查'] | None = None, q: str = Query('',max_length=200),
+            page: int = Query(1,ge=1), page_size: int = Query(10,ge=1,le=50)):
+    rows=[r for r in records() if (not country or r['country']==country or country in r.get('applicableCountries',[])) and
+          (not industry or r['industry']==industry) and (not kind or r['kind']==kind) and (not curation or r['curation']==curation) and
+          (not q.strip() or q.strip().casefold() in (r['title']+' '+r['summary']+' '+r['publisher']+' '+json.dumps(r.get('research',{}),ensure_ascii=False)).casefold())]
+    return {'items':rows[(page-1)*page_size:page*page_size], 'total':len(rows),'page':page,'page_size':page_size,'mode':'curated_snapshot'}
+
+@app.get('/api/sources/{source_id}')
+def source(source_id: str):
+    for row in records():
+        if row['id']==source_id:return row
+    raise HTTPException(404,detail={'code':'SOURCE_NOT_FOUND'})
+
+class ScreeningRequest(BaseModel):
+    country: str = Field(min_length=1,max_length=80)
+    industry: Industry
+    product: str = Field(min_length=1,max_length=200,pattern=r'.*\S.*')
+    hs: str | None = Field(default=None,pattern=r'^(?:\d{6}|\d{8}|\d{10})$')
+    origin: str = Field(default='中国',min_length=1,max_length=80)
+
+@app.post('/api/compliance/screen')
+def screen(request: ScreeningRequest,user=Depends(current_user)):
+    rows=[r for r in records() if r['country']==request.country and r['industry']==request.industry and r['kind']!='学术研究与行业调查']
+    return {'status':'needs_verification' if rows else 'no_evidence',
+            'conditions':request.model_dump(),'evidence':rows,
+            'gaps':['specific_tariff_classification','current_tariff_rate','mandatory_certification','shipment_origin_eligibility'],
+            'scope':'country_industry_reference_only','product_match_verified':False,
+            'tariff_rate':None,'eligibility':None,'model_used':False}
+
+app.include_router(router)
+app.include_router(update_router)
+
+app.include_router(discovery_router)
+
+from .evaluation import router as evaluation_router
+app.include_router(evaluation_router)
+app.include_router(academic_router)
+
+from .decision_routes import router as decision_router
+from . import statistics_agent
+app.include_router(decision_router)
