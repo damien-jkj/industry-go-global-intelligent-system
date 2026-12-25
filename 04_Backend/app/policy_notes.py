@@ -34,6 +34,16 @@ NOTES = {
 
 
 def reading_note(row):
+    if row['id'] in {'ID-DJBC-NIB', 'ID-DJBC-CIF', 'ID-DJBC-PIB', 'ID-PM23-TYPE'}:
+        if (row.get('version') == 1 and not row.get('snapshotHash')
+                and row.get('reviewStatus') == '待人工复核'
+                and all(row.get(k) for k in ('location','summary','impact'))):
+            locator, text = row['location'], row['summary']
+            if row['id'] == 'ID-PM23-TYPE' and row.get('url') == 'https://jdih.dephub.go.id/peraturan/detail?data=9keDrWOQGRJ4zK2mVNgOQm4jvowuH74fG4vQi6BxdVHl4Tz2YxCa3xQ4qC4xgKbymz8MR4zAjhsbV4vQgnMKV7Z74vW6Twck78q4eSkwFqJBJZ019ebnSF9rE4lSp3T2xEBv8q0cx7iy2QJ8sykJlBaz3q':
+                locator += '、第 65 条第 1 款（第 3、25 页）'
+                text += '对拟上路的进口车辆，进口企业负责人还需逐车办理车型登记。'
+            return dict(locator=locator, text=text, action=row['impact'], checked_on='2026-12-25')
+        return None
     note = NOTES.get(row['id'])
     if (not note or row.get('version') != 1 or row.get('url') != note[0]
             or row.get('snapshotHash') or row.get('reviewStatus') != '待人工复核'):

@@ -26878,5 +26878,102 @@
         "basis": "统计值"
       }
     ]
+  },
+  {
+    "id": "ID-DJBC-NIB",
+    "country": "印度尼西亚",
+    "industry": "新能源汽车",
+    "kind": "业务指引",
+    "title": "进口商登记与海关访问权限",
+    "url": "https://www.beacukai.go.id/registrasi-kepabeanan",
+    "publisher": "印尼海关总署 DJBC",
+    "published": "网页未标注发布日期",
+    "summary": "进口商的企业识别号（NIB）须具备相应的企业登记、进口商识别（API）和海关访问功能，才能按该路径满足海关登记要求。",
+    "impact": "请进口商核对 OSS 系统中的 NIB 功能及税号信息。海关登记不能证明具体商品已取得进口许可。",
+    "period": "2026-12-25 查阅，申报前复查现行规定",
+    "scope": "一般贸易进口通用流程，商品专属许可另查",
+    "location": "Registrasi Kepabeanan · Importir",
+    "status": "待人工复核",
+    "curation": "ai",
+    "reviewStatus": "待人工复核",
+    "reviewedAt": null,
+    "delivery": "官方网站原文整理",
+    "topics": [
+      "进口",
+      "准入"
+    ]
+  },
+  {
+    "id": "ID-DJBC-CIF",
+    "country": "印度尼西亚",
+    "industry": "新能源汽车",
+    "kind": "业务指引",
+    "title": "进口关税估价基础",
+    "url": "https://www.beacukai.go.id/faq-impor-nilai-pabean-untuk-penghitungan-bea-masuk",
+    "publisher": "印尼海关总署 DJBC",
+    "published": "网页未标注发布日期",
+    "summary": "海关以符合条件的进口货物成交价格为基础，按到岸价（CIF）口径估价。成交价格法不适用时另有估价方法。",
+    "impact": "把货价、运费和保险费分列，确认报价已包含哪些费用，避免重复计入。",
+    "period": "2026-12-25 查阅，申报前复查现行规定",
+    "scope": "一般贸易进口通用流程，商品专属许可另查",
+    "location": "Nilai Pabean · CIF",
+    "status": "待人工复核",
+    "curation": "ai",
+    "reviewStatus": "待人工复核",
+    "reviewedAt": null,
+    "delivery": "官方网站原文整理",
+    "topics": [
+      "关税",
+      "估价"
+    ]
+  },
+  {
+    "id": "ID-DJBC-PIB",
+    "country": "印度尼西亚",
+    "industry": "新能源汽车",
+    "kind": "业务指引",
+    "title": "进口申报与税率适用时点",
+    "url": "https://www.beacukai.go.id/impor-untuk-dipakai",
+    "publisher": "印尼海关总署 DJBC",
+    "published": "网页未标注发布日期",
+    "summary": "一般内销进口按进口申报单（PIB）取得海关登记编号时的商品归类、进口关税和进口环节税率办理。",
+    "impact": "按预计申报日比对税则，取得登记编号后重新核对。不要用签约日税率锁定成本。",
+    "period": "2026-12-25 查阅，申报前复查现行规定",
+    "scope": "一般贸易进口通用流程，商品专属许可另查",
+    "location": "Impor Untuk Dipakai · Pembayaran Bea Masuk, Cukai, dan PDRI",
+    "status": "待人工复核",
+    "curation": "ai",
+    "reviewStatus": "待人工复核",
+    "reviewedAt": null,
+    "delivery": "官方网站原文整理",
+    "topics": [
+      "进口",
+      "关税",
+      "税费"
+    ]
+  },
+  {
+    "id": "ID-PM23-TYPE",
+    "country": "印度尼西亚",
+    "industry": "新能源汽车",
+    "kind": "业务指引",
+    "title": "车型试验与车辆识别信息",
+    "url": "https://jdih.dephub.go.id/peraturan/detail?data=9keDrWOQGRJ4zK2mVNgOQm4jvowuH74fG4vQi6BxdVHl4Tz2YxCa3xQ4qC4xgKbymz8MR4zAjhsbV4vQgnMKV7Z74vW6Twck78q4eSkwFqJBJZ019ebnSF9rE4lSp3T2xEBv8q0cx7iy2QJ8sykJlBaz3q",
+    "publisher": "印尼交通部 JDIH",
+    "published": "2021-06-04 生效",
+    "summary": "车型试验中的底盘技术目检项目包括车架编号及状况、驱动电机编号与型号。",
+    "impact": "向制造商索取车架和驱动电机识别资料，逐项核对拟出口配置。请进口方另查车型试验证书（SUT）与单车登记证明（SRUT），本条只列部分检查项目。",
+    "period": "2026-12-25 查阅，申报前复查现行规定",
+    "scope": "道路机动车车型试验",
+    "location": "PM 23/2021 修订的第 12 条第 1 款 a、b 项",
+    "status": "待人工复核",
+    "curation": "ai",
+    "reviewStatus": "待人工复核",
+    "reviewedAt": null,
+    "delivery": "官方网站原文整理",
+    "topics": [
+      "认证",
+      "车型试验"
+    ]
   }
 ]

@@ -8,7 +8,7 @@ from .watch_settings import get_options
 from .database import engine,metadata,watches,refresh_jobs,candidates,sources,revisions
 from .store import read_sources
 ALLOWED={'so03.tci-thaijo.org','www.eria.org','www.adb.org','yougov.com','www.yougov.com','thelowdown.momentum.asia','www.singstat.gov.sg','www.trade.gov','www.thailand.go.th','thailand.go.th','www.iea.org','osos.boi.go.th','www.boi.go.th','thailand.prd.go.th','eservice.rd.go.th','www.rd.go.th','www.kemendag.go.id','www.jdih.kemenkeu.go.id','datafiles.chinhphu.vn','lcpcb.customs.go.th','www.customs.gov.sg'}
-ALLOWED.update({'evat.or.th','www.gaikindo.or.id','www.mida.gov.my','www.lta.gov.sg'})
+ALLOWED.update({'www.beacukai.go.id','jdih.dephub.go.id','evat.or.th','www.gaikindo.or.id','www.mida.gov.my','www.lta.gov.sg'})
 class TextOnly(HTMLParser):
     def __init__(self):super().__init__();self.skip=0;self.parts=[]
     def handle_starttag(self,tag,attrs):

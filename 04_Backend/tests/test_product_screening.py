@@ -84,7 +84,8 @@ def test_policy_reading_notes():
     for mode in ('strict', 'standard'):
         assert '6.3%' not in str(screen(c,review_mode=mode))
     idn = screen(c,2)
-    assert all('美国商务部' in r['note']['locator'] for r in idn['matched'])
+    ita = [r for r in idn['matched'] if r['source_id'].startswith('ID-GUIDE-')]
+    assert len(ita) == 2 and all('美国商务部' in r['note']['locator'] for r in ita)
     expired = next(r for r in idn['excluded'] if r['source_id']=='ID-EV-PMK10-2024')
     assert '2025 年' in expired['note']['text']
     assert 'ID-EV-PMK10-2024' not in ids(idn)
@@ -97,3 +98,24 @@ def test_notes_bound_to_original_source():
     assert reading_note(row)
     for change in [dict(version=2),dict(snapshotHash='new'),dict(url='changed'),dict(reviewStatus='已人工复核')]:
         assert not reading_note(dict(row,**change))
+
+
+def test_indonesia_official_import_guidance():
+    c = session('enterprise')
+    car = screen(c,2)
+    battery = screen(c,1,country='印度尼西亚')
+    general = {'ID-DJBC-NIB','ID-DJBC-CIF','ID-DJBC-PIB'}
+    assert general <= ids(car) & ids(battery)
+    assert 'ID-PM23-TYPE' in ids(car) - ids(battery)
+    assert '逐车办理' in str(car['matched']) and '逐车办理' not in str(battery['matched'])
+    assert 'SRUT' not in str(battery['checklist'])
+    assert not ids(screen(c,2,business='当地生产投资')) & (general | {'ID-PM23-TYPE'})
+    assert 'NIB' in str(screen(c,2,review_mode='standard')['checklist'])
+    for mode in ('standard','strict'):
+        assert not ids(screen(c,2,review_mode=mode))
+    assert not ids(screen(c)) & general
+    for row in car['matched']:
+        if row['source_id'] in general:
+            assert row['url'].startswith('https://www.beacukai.go.id/')
+            assert row['note']['action'] in row['reason']
+    assert car['tariff_rate'] is None and car['eligibility'] is None

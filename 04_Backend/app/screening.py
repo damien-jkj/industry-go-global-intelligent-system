@@ -45,6 +45,10 @@ INDEX = {
     'RD-VAT-807-2026': ('泰国',None,'一般贸易出口','进口增值税期间','2026-10','2027-09'),
     'TH-GUIDE-CUSTOMS': ('泰国',None,'一般贸易出口','海关申报准备',None,None),
     'ID-EV-PMK10-2024': ('印度尼西亚','vehicle','一般贸易出口','历史整车进口激励',None,'2025-12'),
+    'ID-DJBC-NIB': ('印度尼西亚',None,'一般贸易出口','进口商登记与海关访问权限',None,None),
+    'ID-DJBC-CIF': ('印度尼西亚',None,'一般贸易出口','进口关税估价基础',None,None),
+    'ID-DJBC-PIB': ('印度尼西亚',None,'一般贸易出口','进口申报与税率适用时点',None,None),
+    'ID-PM23-TYPE': ('印度尼西亚','vehicle','一般贸易出口','车型试验与车辆证书',None,None),
     'ID-GUIDE-IMPORT': ('印度尼西亚',None,'一般贸易出口','进口单证准备',None,None),
     'ID-GUIDE-CUSTOMS': ('印度尼西亚',None,'一般贸易出口','海关估价风险',None,None),
 }
@@ -94,6 +98,13 @@ def screen_product(q, rows):
         actions.append(('原产证明',{'available':'核对证明覆盖的商品、批次和协定规则，持有文件不等于优惠合格。',
                                   'unknown':'先向供应商确认制造地和可提供的产地文件。确认前不计优惠。',
                                   'unavailable':'暂不按优惠税率报价，核对可接受的替代证明。'}[q.origin_document]))
+        if q.country == '印度尼西亚':
+            if kind == 'vehicle':
+                actions[1] = ('车型与单车资料','先核对车型试验证书（SUT）覆盖的配置，再按车架编号确认每辆拟上路车辆的登记与 SRUT 办理进度。')
+            actions.extend([
+                ('进口商资格','向印尼进口商确认企业识别号（NIB）是否具备进口和海关访问功能，另查该商品所需许可。'),
+                ('到岸成本','列出货价、运费和保险费，向报关方确认进口申报单（PIB）登记时间和适用税则。'),
+            ])
     boundaries = {
         'vehicle':'整车初筛不采用单独电池或散件的归类条件。',
         'battery':'单独出口电池，不沿用整车税目、车辆登记条件或整车专属优惠。',
