@@ -119,3 +119,61 @@ def test_indonesia_official_import_guidance():
             assert row['url'].startswith('https://www.beacukai.go.id/')
             assert row['note']['action'] in row['reason']
     assert car['tariff_rate'] is None and car['eligibility'] is None
+
+
+def test_standard_process_guides_are_separate_from_approval():
+    c = session('enterprise')
+    th = screen(c, review_mode='standard')
+    assert th['status'] == 'reference_only'
+    guide, = th['process_guides']
+    assert guide['source_id'] == 'RD-IMPORT-VAT-BASE' and not guide['reviewed']
+    assert 'CIF' in guide['note']['text'] and len(guide['page_sha256']) == 64
+    assert not th['matched'] and not th['evidence']
+    assert th['eligibility'] is None and th['tariff_rate'] is None
+    idn = screen(c, 2, review_mode='standard')
+    assert {r['source_id'] for r in idn['process_guides']} == {
+        'ID-DJBC-CIF', 'ID-DJBC-PIB', 'ID-DJBC-NIB'}
+    assert not screen(c, review_mode='strict')['process_guides']
+    assert not screen(c, review_mode='explore')['process_guides']
+    assert not screen(c, review_mode='standard',business='当地生产投资')['process_guides']
+
+
+def test_process_guide_suspended_on_changes(monkeypatch):
+    from app import main
+    from app.database import engine, watches
+    from app.process_guides import PINS
+    c = session('enterprise')
+    sid = 'RD-IMPORT-VAT-BASE'
+    row = next(r for r in main.records() if r['id'] == sid)
+    assert screen(c, review_mode='standard')['process_guides']
+    for change in [dict(summary='changed'),dict(version=2),dict(url='https://invalid.example'),
+                   dict(snapshotHash='new'),dict(reviewStatus='已驳回')]:
+        monkeypatch.setattr(main, 'records', lambda: [dict(row, **change)])
+        assert not screen(c, review_mode='standard')['process_guides']
+    monkeypatch.setattr(main, 'records', lambda: [row])
+    with engine().begin() as db:
+        db.execute(watches.insert().values(source_id=sid, enabled=0, interval_hours=168,
+                                          next_due=0, lease_until=0, last_hash='changed'))
+    assert not screen(c, review_mode='standard')['process_guides']
+    with engine().begin() as db:
+        db.execute(watches.update().where(watches.c.source_id==sid).values(
+            last_hash=PINS[sid]['page_sha256'],last_success=10,last_checked=11))
+    assert not screen(c, review_mode='standard')['process_guides']
+
+
+def test_pending_change_blocks_only_that_reference(monkeypatch):
+    from app import refresh_service
+    c = session('enterprise')
+    sid = 'ID-DJBC-CIF'
+    def visible():
+        return {g['source_id'] for g in screen(c, 2, review_mode='standard')['process_guides']}
+
+    before = visible()
+    assert sid in before
+    monkeypatch.setattr(refresh_service, 'fetch_text', lambda url: ('Revised official text ' * 20, url))
+    calls = []
+    monkeypatch.setattr(refresh_service, 'make_summary', lambda *args, **kwargs: calls.append(args))
+    assert refresh_service.check_source(sid, 'test', True)['status'] == 'candidate'
+    assert not calls
+    assert visible() == before - {sid}
+    assert sid in ids(screen(c, 2))

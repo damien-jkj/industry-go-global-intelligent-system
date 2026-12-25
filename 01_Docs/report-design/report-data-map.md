@@ -48,7 +48,8 @@
 | 产业链及供需 | 扫描的 structure、signals、gaps、limitations | 关键词命中仅作线索。无同商品、同口径供需量则不报缺口；企业试算另标假设。电池出口时整车销量只作行业背景 |
 | 竞品、渠道与价格 | 库内尚无可用的统一在售车型价目接口 | D4 补车型、配置、币种、价格类型、市场、观察日、促销截止、质保和来源。过期促销不进入现价排序。企业采购价与公开零售价分开 |
 | 政策影响 | GET sources/{id} 的 publisher、url、location、published、period、scope、reviewStatus、policyState | D4 补结构化起止、适用主体、产品、措施、条款、版本及替代关系。按进口月核对，跨月变动时追问日期。历史窗口只用于解释排除；产业补贴、进口优惠和强制义务分列 |
-| 关税、认证与登记 | POST compliance/screen 现收 country、industry、product、hs、origin，返回 scope、evidence、gaps、product_match_verified | E3 增加商品和期间条件、范围过滤、候选与排除原因。现有接口不按商品过滤且不接收 review_mode，禁止直接作为已核准证据。未知税率保持空值，优惠资格与普通税率分别判断 |
+| 关税、认证与登记 | POST compliance/screen 接收 country、industry、product、product_type、business、import_month、origin_document 和 review_mode | 按商品和月份展示 matched、excluded 与 gaps。证据按 source_id 关联 evidence。product_match_verified 为假时不确认车型适用。关税和资格为空时不参与报价 |
+| 进口办理参考 | 商品初筛的 process_guides，限标准模式一般贸易出口 | 仅放在准备材料章节，保留 note、source_id、version、url、page_sha256 及复核状态。reference_only 表示只有办理参考。不得据此确认税率、许可、优惠资格或补齐缺失的政策证据 |
 | 行动和版本 | 扫描 actions 可提示市场缺项。资料版本可在 sources[id].version 取得 | D5 新增负责人角色、交付件、继续或暂停条件。按用户隔离版本，固化输入、结论、证据节选与变更摘要；历史版本不得依赖最新原文重新拼接 |
 
 ### 证据和版本的约束

@@ -50,8 +50,20 @@ async function check(){
   <h3>{{result.profile}} · 核查重点</h3>
   <p class="boundary">{{result.boundary}}</p>
   <dl><template v-for="item in result.checklist" :key="item.title"><dt>{{item.title}}</dt><dd>{{item.action}}</dd></template></dl>
-  <h3>相关资料 · {{result.matched.length}} 条</h3>
-  <p v-if="!result.matched.length" class="empty">在{{modeNames[scan.review_mode]}}下没有符合本次条件的政策或指引。{{scan.review_mode==='explore'?'请补充对应商品的原文依据。':'可在上方切换探索模式，重新扫描后查看待核验线索。'}}没有匹配资料不能推断免税或无需许可。</p>
+  <template v-if="result.process_guides?.length">
+   <h3>办理参考 · {{result.process_guides.length}} 条</h3>
+   <p class="scope">已比对收录版本，未经人工复核。仅用于准备材料，实际税率和准入资格需另行核实。</p>
+   <article v-for="g in result.process_guides" :key="g.source_id">
+    <b>{{g.topic}}</b>
+    <p>{{g.note.text}}</p>
+    <p><b>准备建议　</b>{{g.note.action}}</p>
+    <small>{{g.note.locator}} · 原文核对 {{g.note.checked_on}}</small>
+    <a :href="g.url" target="_blank" rel="noopener noreferrer">{{g.publisher}} · v{{g.version}} ↗</a>
+   </article>
+  </template>
+  <h3>{{scan.review_mode==='explore'?'相关资料':'人工复核资料'}} · {{result.matched.length}} 条</h3>
+  <p v-if="!result.matched.length && result.process_guides?.length" class="empty">尚无人工复核的商品政策。可切换探索模式重新扫描，查看其他待复核线索。</p>
+  <p v-else-if="!result.matched.length" class="empty">在{{modeNames[scan.review_mode]}}下没有符合本次条件的政策或指引。{{scan.review_mode==='explore'?'请补充对应商品的原文依据。':'可在上方切换探索模式，重新扫描后查看待核验线索。'}}没有匹配资料不能推断免税或无需许可。</p>
   <article v-for="r in result.matched" :key="r.source_id">
    <div class="topic"><b>{{r.topic}}</b><span :class="{pending:!r.reviewed}">{{r.reviewed?'原文已人工复核':'待复核线索'}}</span></div>
    <template v-if="r.note">

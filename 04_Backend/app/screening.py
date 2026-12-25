@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 from .admission import Mode, admit
 from .scope import Industry
 from .policy_notes import reading_note
+from .process_guides import process_guides
 
 PRODUCTS = {
     'vehicle': '全新纯电乘用整车',
@@ -91,6 +92,7 @@ def screen_product(q, rows):
     if not kind:
         return dict(result,scope='country_industry_reference_only',evidence=allowed,
                     status='needs_verification' if allowed else 'no_evidence')
+    result['process_guides'] = process_guides(local,q,INDEX) if mode == 'standard' else []
     actions = list(CHECKS[kind])
     if q.business=='当地生产投资':
         actions.append(('项目条件','核对投资主体、当地生产工序及项目时间表，分开评估进口和投资待遇。'))
@@ -152,6 +154,6 @@ def screen_product(q, rows):
         evidence.append(row)
     result['conditions'].update(product_type=kind,review_mode=mode)
     return dict(result,scope='product_triage',profile=PRODUCTS[kind],boundary=boundaries[kind],
-                status='needs_verification' if matched else 'no_evidence',
+                status='needs_verification' if matched else ('reference_only' if result['process_guides'] else 'no_evidence'),
                 checklist=[dict(title=t,action=a) for t,a in actions],
                 evidence=evidence,matched=matched,excluded=excluded)

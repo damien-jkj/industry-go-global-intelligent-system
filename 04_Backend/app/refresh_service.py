@@ -7,6 +7,7 @@ from sqlalchemy import select,update,insert
 from .watch_settings import get_options
 from .database import engine,metadata,watches,refresh_jobs,candidates,sources,revisions
 from .store import read_sources
+from .process_guides import pinned_page
 ALLOWED={'so03.tci-thaijo.org','www.eria.org','www.adb.org','yougov.com','www.yougov.com','thelowdown.momentum.asia','www.singstat.gov.sg','www.trade.gov','www.thailand.go.th','thailand.go.th','www.iea.org','osos.boi.go.th','www.boi.go.th','thailand.prd.go.th','eservice.rd.go.th','www.rd.go.th','www.kemendag.go.id','www.jdih.kemenkeu.go.id','datafiles.chinhphu.vn','lcpcb.customs.go.th','www.customs.gov.sg'}
 ALLOWED.update({'www.beacukai.go.id','jdih.dephub.go.id','evat.or.th','www.gaikindo.or.id','www.mida.gov.my','www.lta.gov.sg'})
 class TextOnly(HTMLParser):
@@ -108,6 +109,9 @@ def check_source(source_id,actor,use_ai=True,scheduled=False):
         text,final_url=fetch_text(row['url']);digest=hashlib.sha256(text.encode()).hexdigest()
         published_hash=row.get('snapshotHash')
         baseline=watch['last_hash'] or published_hash
+        # A bundled guide already has a checked page. Surface first-check drift
+        # for review instead of silently establishing a different baseline.
+        guide_changed = not baseline and (pinned_page(row) or digest) != digest
         # A review can advance the source version while an earlier proposal is pending.
         # Recreate only that stranded proposal, never a rejected or published snapshot.
         stranded=False
@@ -119,7 +123,7 @@ def check_source(source_id,actor,use_ai=True,scheduled=False):
                 stranded=bool(latest and latest.status=='pending' and latest.base_version!=row['version'])
         if digest==baseline and not stranded:state='unchanged';message='页面内容与上次成功检查一致'
         elif digest==published_hash:state='unchanged';message='页面内容与当前已发布版本一致'
-        elif not baseline:state='baseline';message='首次检查只建立原文基线；未新增资料或更新候选，也未调用AI'
+        elif not baseline and not guide_changed:state='baseline';message='首次检查只建立原文基线；未新增资料或更新候选，也未调用AI'
         else:
             # A historical candidate cannot be published against the current version.
             with e.connect() as c:
@@ -131,12 +135,12 @@ def check_source(source_id,actor,use_ai=True,scheduled=False):
             if existing:state='unchanged';message='相同内容已存在候选记录，不重复创建'
             else:
                 summary='';model=False;message='已取得原文，待人工填写摘要'
-                if use_ai:
+                if use_ai and not guide_changed:
                     try:summary,model,message=make_summary(text[:12000],final_url,{'country':row['country'],'industry':row['industry'],'title':row['title'],'current_summary':row['summary']})
                     except Exception:message='原文检查成功，AI提取失败；可人工填写后复核'
                 candidate_id=uuid.uuid4().hex
                 with e.begin() as c:c.execute(insert(candidates).values(id=candidate_id,source_id=source_id,base_version=row['version'],body_hash=digest,body_text=text[:12000],summary=summary,url=final_url,created=time.time(),model_used=int(model),status='pending'))
-                state='candidate';message=('首次联网检查，建立候选快照；' if not watch['last_hash'] else '发现页面文本变化（不一定是政策变更）；')+message
+                state='candidate';message=('首次检查与办理参考原文不符，已暂停该参考；' if not watch['last_hash'] else '发现页面文本变化（不一定是政策变更）；')+message
     except Exception as exc:
         message=read_failure(exc)
     finally:
