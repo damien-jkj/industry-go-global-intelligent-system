@@ -54,13 +54,18 @@ async function check(){
   <p v-if="!result.matched.length" class="empty">在{{modeNames[scan.review_mode]}}下没有符合本次条件的政策或指引。{{scan.review_mode==='explore'?'请补充对应商品的原文依据。':'可在上方切换探索模式，重新扫描后查看待核验线索。'}}没有匹配资料不能推断免税或无需许可。</p>
   <article v-for="r in result.matched" :key="r.source_id">
    <div class="topic"><b>{{r.topic}}</b><span :class="{pending:!r.reviewed}">{{r.reviewed?'原文已人工复核':'待复核线索'}}</span></div>
-   <p>{{r.reason}}</p>
-   <small>{{result.evidence.find(s=>s.id===r.source_id)?.period}}</small>
+   <template v-if="r.note">
+    <p>{{r.note.text}}</p>
+    <small>{{r.note.locator}} · 核对日期 {{r.note.checked_on}}</small>
+   </template>
+   <p><b v-if="r.note">核查建议　</b>{{r.reason}}</p>
+   <small v-if="!r.note">{{result.evidence.find(s=>s.id===r.source_id)?.period}}</small>
    <a :href="r.url" target="_blank" rel="noopener noreferrer">{{result.evidence.find(s=>s.id===r.source_id)?.publisher}} · v{{r.version}} ↗</a>
   </article>
   <details v-if="result.excluded.length"><summary>查看排除理由 · {{result.excluded.length}} 条</summary>
    <article v-for="r in result.excluded" :key="r.source_id">
     <a :href="r.url" target="_blank" rel="noopener noreferrer">{{r.topic}} · v{{r.version}} ↗</a>
+    <p v-if="r.note">{{r.note.text}}</p>
     <p>{{r.reason}}{{r.reviewed?'':'（原文待复核）'}}</p>
    </article>
   </details>

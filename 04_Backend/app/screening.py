@@ -4,6 +4,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field
 from .admission import Mode, admit
 from .scope import Industry
+from .policy_notes import reading_note
 
 PRODUCTS = {
     'vehicle': '全新纯电乘用整车',
@@ -40,6 +41,7 @@ INDEX = {
     'BOI-GUIDE-2026-EV-STANDARDS': ('泰国','vehicle','当地生产投资','整车投资项目条件',None,None),
     'BOI-REFRESH-2025': ('泰国','vehicle','当地生产投资','本地生产与登记安排',None,None),
     'CUSTOMS-ACFTA-FORME': ('泰国',None,'一般贸易出口','协定原产证明路径',None,None),
+    'RD-IMPORT-VAT-BASE': ('泰国',None,'一般贸易出口','进口增值税计税基础',None,None),
     'RD-VAT-807-2026': ('泰国',None,'一般贸易出口','进口增值税期间','2026-10','2027-09'),
     'TH-GUIDE-CUSTOMS': ('泰国',None,'一般贸易出口','海关申报准备',None,None),
     'ID-EV-PMK10-2024': ('印度尼西亚','vehicle','一般贸易出口','历史整车进口激励',None,'2025-12'),
@@ -118,6 +120,8 @@ def screen_product(q, rows):
             reason='条目窗口截至 '+end+'，早于计划月份'
         else:
             reason=''
+        if mode == 'explore' and (note := reading_note(row)):
+            item['note'] = note
         if reason:
             excluded.append(dict(item,reason=reason))
             continue
@@ -125,10 +129,14 @@ def screen_product(q, rows):
             detail='补充预计进口月份后再核对时间窗口'
         elif row.get('status')=='历史窗口已结束' or row.get('policyState') in ('历史或失效','草案'):
             detail='仅供历史或草案对照，不能据此计入报价'
+        elif 'note' in item:
+            detail='计划月份在资料所列期间内，仍需确认实际纳税时间。' if end else '请核对实际交易条件。'
         elif target is None:
             detail='通用办理参考，仍需核对具体商品和交易条件'
         else:
             detail='需核对适用主体、实施条款和产品条件'
+        if 'note' in item:
+            detail = (detail + ' ' if start or end else '') + item['note']['action']
         matched.append(dict(item,reason=detail))
         evidence.append(row)
     result['conditions'].update(product_type=kind,review_mode=mode)

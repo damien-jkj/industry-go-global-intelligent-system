@@ -1,0 +1,42 @@
+"""Source-specific reading notes for screening. Never grant policy admission."""
+
+# v1 is the original project catalogue. Suppress notes after any source revision.
+NOTES = {
+    'RD-IMPORT-VAT-BASE': (
+        'https://www.rd.go.th/english/6043.html', '税务局进口商品说明 §3.2',
+        '进口增值税税基包括到岸价（CIF）、进口关税，以及适用的消费税和其他税费。',
+        '先把运费、保险和各项税费分列，避免只按车价估算进口增值税。'),
+    'RD-VAT-807-2026': (
+        'https://www.rd.go.th/fileadmin/user_upload/kormor/newlaw/dc807.pdf',
+        '第 807 号王室法令第 1–2 页',
+        '本次延长安排自 2026 年 10 月 1 日生效，减征期延续至 2027 年 9 月 30 日。法令列出的增值税率为 6.3%，未包含地方税。',
+        '按增值税纳税义务发生日核对。不能将 6.3% 当作进口关税或含地方税的总税率。'),
+    'BOI-EXCISE-CBU-20261120': (
+        'https://www.boi.go.th/upload/content/PR210_2569.pdf', 'BOI 第 210/2569 号新闻稿第 1 页',
+        '新闻稿讨论自 2027 年 1 月起的整车消费税安排，区分企业在泰国有无生产基地。',
+        '核实制造商在泰生产情况和正式实施文件，不能用新闻稿确定本车税率。'),
+    'ID-EV-PMK10-2024': (
+        'https://www.jdih.kemenkeu.go.id/dok/pmk-10-tahun-2024/summary',
+        '印尼财政部 PMK 10/2024 摘要',
+        '指定电动车项目及税目适用的原进口优惠截至 2025 年 12 月 31 日。',
+        '仅用于历史对照。后续批次需查申报时有效的税则及项目资格。'),
+    'ID-GUIDE-IMPORT': (
+        'https://www.trade.gov/knowledge-product/indonesia-import-requirements-and-documentation',
+        '美国商务部 ITA 进口单证指引 · 2025-11-17',
+        '指引列出形式发票、商业发票、装箱单等常见材料，面向美国出口商。',
+        '可用于准备单证。中国发货前仍需向印尼进口方核实具体商品的许可和单证要求。'),
+    'ID-GUIDE-CUSTOMS': (
+        'https://www.trade.gov/country-commercial-guides/indonesia-customs-regulations',
+        '美国商务部 ITA 海关指引 · 2025-11-17',
+        '指引提示实际海关估价可能与发票价格不同，尤其要留意特殊配置造成的价格差异。',
+        '保留合同、付款凭证和配置明细，向报关方确认估价依据。该指引不能确定本批完税价格。'),
+}
+
+
+def reading_note(row):
+    note = NOTES.get(row['id'])
+    if (not note or row.get('version') != 1 or row.get('url') != note[0]
+            or row.get('snapshotHash') or row.get('reviewStatus') != '待人工复核'):
+        return None
+    _, locator, text, action = note
+    return dict(locator=locator, text=text, action=action, checked_on='2026-12-25')

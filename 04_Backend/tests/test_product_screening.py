@@ -71,3 +71,29 @@ def test_business_and_calendar():
                                    dict(powertrain='PHEV'),dict(form='CKD'),dict(review_mode='bad')])
 def test_invalid_inputs(change):
     assert session('enterprise').post(ENDPOINT,json=payload(**change)).status_code==422
+
+
+def test_policy_reading_notes():
+    c = session('enterprise')
+    car = screen(c)
+    notes = {r['source_id']:r['note'] for r in car['matched'] if 'note' in r}
+    assert 'CIF' in notes['RD-IMPORT-VAT-BASE']['text']
+    assert '地方税' in notes['RD-VAT-807-2026']['text']
+    assert '生产基地' in notes['BOI-EXCISE-CBU-20261120']['text']
+    assert 'RD-IMPORT-VAT-BASE' not in ids(screen(c,business='当地生产投资'))
+    for mode in ('strict', 'standard'):
+        assert '6.3%' not in str(screen(c,review_mode=mode))
+    idn = screen(c,2)
+    assert all('美国商务部' in r['note']['locator'] for r in idn['matched'])
+    expired = next(r for r in idn['excluded'] if r['source_id']=='ID-EV-PMK10-2024')
+    assert '2025 年' in expired['note']['text']
+    assert 'ID-EV-PMK10-2024' not in ids(idn)
+
+
+def test_notes_bound_to_original_source():
+    from app.policy_notes import reading_note
+    row = dict(id='RD-IMPORT-VAT-BASE', version=1, reviewStatus='待人工复核',
+               url='https://www.rd.go.th/english/6043.html')
+    assert reading_note(row)
+    for change in [dict(version=2),dict(snapshotHash='new'),dict(url='changed'),dict(reviewStatus='已人工复核')]:
+        assert not reading_note(dict(row,**change))
