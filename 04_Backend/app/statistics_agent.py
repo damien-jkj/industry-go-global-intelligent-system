@@ -21,6 +21,7 @@ from .update_routes import admin
 
 from .markets import ISO
 from . import extra_feeds as extra
+from .snapshot_evidence import SCOPES as SNAPSHOT_SCOPES
 FEEDS={
     2:('IEA EV charging points','charging points'),6:('UN Comtrade HS 870380','USD'),
     0:('electric-car-sales','Electric cars sold'),
@@ -218,7 +219,7 @@ def save(field,values,countries,actor,audit=None):
                      impact='可按年度对照同口径指标',status='待核对',reviewStatus='待人工复核',reviewedAt=None,
                      curation='rule',delivery='统计采集 Agent · CSV',observations=obs)
             if field in (2,6):
-                scope='HS 870380，全球伙伴进口金额（当年美元），不等于销量' if field==6 else '公共充电点，快慢充合计，不等于充电站数量'
+                scope=SNAPSHOT_SCOPES[field]
                 row.update(publisher=owner,scope=scope,delivery='统计采集 Agent · 官方表格')
                 for m in obs:
                     m['coverage']=scope

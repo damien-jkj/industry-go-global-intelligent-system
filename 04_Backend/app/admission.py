@@ -5,6 +5,7 @@ from math import isfinite
 from typing import Literal
 
 from .markets import ISO
+from .snapshot_evidence import projections
 from .market_agent import FIELDS
 
 Mode = Literal['standard', 'strict', 'explore']
@@ -71,6 +72,7 @@ def admit(rows, mode):
     if mode == 'explore':
         return rows
     totals = defaultdict(set)
+    snapshots = projections(rows) if mode == "standard" else {}
     candidates = {}
     if mode == 'standard':
         for r in rows:
@@ -85,6 +87,8 @@ def admit(rows, mode):
             result.append(dict(r, admission='human'))
         elif mode == 'standard' and status == 'AI审核通过' and r.get('kind') == '学术研究与行业调查' and r.get('aiReview') and r.get('aiReviewedAt'):
             result.append(dict(r, admission='ai'))
+        elif status == '待人工复核' and r['id'] in snapshots:
+            result.append(snapshots[r['id']])
         elif status == '待人工复核' and r['id'] in candidates and r.get('version', 1) == 1:
             key, values = candidates[r['id']]
             if any(len(totals[key, year]) != 1 for year in values):
