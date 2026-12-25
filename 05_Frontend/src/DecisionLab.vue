@@ -9,6 +9,14 @@ import {countries,featured,regions} from './countries'
 import AIJudgment from './AIJudgment.vue'
 import MarketResearch from './MarketResearch.vue'
 defineProps({admin:Boolean})
+const emit=defineEmits(['report'])
+const reportYear=ref(new Date().getFullYear()-1)
+function openReport(){
+ if(!scan.value||changed.value||busy.value)return
+ const f=productForm.value
+ emit('report',{country:activeCountry.value,market_year:reportYear.value,review_mode:scan.value.review_mode,
+   product_type:f.type,business:f.business,import_month:f.month,origin_document:f.document})
+}
 const draft=reactive({countries:[...featured],industry:'新能源汽车',review_mode:'standard',focus:''})
 const scan=ref(null),busy=ref(false),error=ref(''),tab=ref('visual'),activeCountry=ref('泰国'),source=ref(null),done=ref([]),basis=ref('all'),trendKey=ref('')
 const aiBusy=ref(false),aiError=ref(''),aiResult=ref(null),scenarioBusy=ref(false),scenarioError=ref(''),scenarioResult=ref(null)
@@ -41,7 +49,7 @@ onMounted(runScan)
 </script>
 <template>
 <main class="decision-studio">
- <header class="studio-heading"><div><h1>新能源汽车出海分析</h1></div><button class="studio-outline" :disabled="!scan" @click="exportPack"><Download :size="16"/>导出研究记录</button></header>
+ <header class="studio-heading"><div><h1>新能源汽车出海分析</h1></div><button class="studio-primary" :disabled="!scan||changed||busy" @click="openReport">编制{{activeCountry}}报告</button><button class="studio-outline" :disabled="!scan" @click="exportPack"><Download :size="16"/>导出研究记录</button></header>
  <section class="studio-filter">
   <div class="studio-filter-top"><label class="studio-focus" style="grid-column:1 / -2">企业关注点（选填）<el-input v-model="draft.focus" maxlength="200" :disabled="busy||aiBusy" placeholder="例如：纯电乘用车、本地组装与充电服务" aria-label="企业关注点"/></label><button class="studio-primary" :disabled="busy||aiBusy||!draft.countries.length" @click="runScan"><RefreshCw :size="15" :class="{spinning:busy}"/>{{busy?'正在扫描…':'开始扫描'}}</button></div>
   <div class="studio-filter-bottom"><div style="display:flex;flex:1;gap:10px;flex-wrap:wrap;align-items:center">
@@ -55,7 +63,7 @@ onMounted(runScan)
  <div v-if="scan" class="studio-layout">
   <aside class="studio-rail"><span>研究工作区</span><button v-for="[id,label,Icon] in views" :key="id" :class="{selected:tab===id}" @click="tab=id"><component :is="Icon" :size="18"/>{{label}}<small v-if="id==='actions'">{{scan.actions.length}}</small></button><div class="studio-snapshot"><strong>{{scan.industry}}</strong><p>{{scan.countries.length}} 个市场 · {{new Date(scan.generated_at).toLocaleString('zh-CN')}}</p><small>读取当前入库资料<br>扫描本身不调用模型</small></div></aside>
   <div class="studio-body">
-   <MarketResearch v-if="tab==='visual'" :key="scan.generated_at" :scan="scan" :admin="admin" :changed="changed" @source="openSource" @refresh="runScan"/>
+   <MarketResearch v-model:marketYear="reportYear" v-if="tab==='visual'" :key="scan.generated_at" :scan="scan" :admin="admin" :changed="changed" @source="openSource" @refresh="runScan"/>
    <template v-else-if="tab==='overview'">
     <div class="studio-section-heading"><div><p class="studio-eyebrow">MARKET SCAN</p><h2>先看数据能回答到哪一步。</h2></div><span>资料覆盖情况</span></div>
     <div class="studio-stats"><div><strong>{{totals.sources}}</strong><span>范围内来源</span></div><div><strong>{{totals.metrics}}</strong><span>结构化指标</span></div><div><strong>{{totals.gaps}}</strong><span>可计算供需配对</span></div><div><strong>{{totals.missing}}</strong><span>待补数据项</span></div></div>

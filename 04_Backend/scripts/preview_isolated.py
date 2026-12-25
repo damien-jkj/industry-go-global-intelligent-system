@@ -10,6 +10,8 @@ from check_isolated_mysql import temporary_mysql
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--port', type=int, default=8173)
+    parser.add_argument('--report-snapshots', action='store_true',
+                        help='Seed the two verified annual feeds for report previews')
     args = parser.parse_args()
     dist = Path(__file__).resolve().parents[2] / '05_Frontend' / 'dist'
     if not (dist / 'index.html').is_file():
@@ -30,6 +32,9 @@ def main():
             raise RuntimeError('Expected disposable MySQL over a local socket')
         try:
             print('Temporary preview, all database changes expire on exit.', import_seed(), flush=True)
+            if args.report_snapshots:
+                from sync_report_snapshots import sync
+                print('Report snapshots', sync(True), flush=True)
             app.mount('/', StaticFiles(directory=dist, html=True))
             uvicorn.run(app, host='127.0.0.1', port=args.port)
         finally:

@@ -56,3 +56,6 @@ app.include_router(academic_router)
 from .decision_routes import router as decision_router
 from . import statistics_agent
 app.include_router(decision_router)
+
+from .reports import router as report_router
+app.include_router(report_router)
