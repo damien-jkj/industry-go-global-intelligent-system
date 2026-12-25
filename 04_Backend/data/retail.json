@@ -1,0 +1,119 @@
+[
+  {
+    "id": "TH-MG4",
+    "version": 1,
+    "publisher": "MG Thailand",
+    "url": "https://www.mgcars.com/th/cars/mg4-my2026",
+    "country": "泰国",
+    "market": "泰国",
+    "currency": "THB",
+    "price_type": "list",
+    "condition": "官网配置标价，页面未注明生效日。",
+    "observed_on": "2026-12-25",
+    "expires_on": null,
+    "offers": [
+      {
+        "model": "MG4 MY2026",
+        "trim": "D STANDARD RANGE",
+        "amount": 669900,
+        "price_date": null,
+        "warranty": null,
+        "warranty_url": null
+      },
+      {
+        "model": "MG4 MY2026",
+        "trim": "X LONG RANGE",
+        "amount": 749900,
+        "price_date": null,
+        "warranty": null,
+        "warranty_url": null
+      }
+    ]
+  },
+  {
+    "id": "TH-UT",
+    "version": 1,
+    "publisher": "GAC Thailand",
+    "url": "https://www.gacgroup.com/th-th/hatchback/aion-ut",
+    "country": "泰国",
+    "market": "泰国",
+    "currency": "THB",
+    "price_type": "promotion",
+    "condition": "特别价不含家用充电器，页面未列明截止日。请在询价时确认是否仍有效。",
+    "observed_on": "2026-12-25",
+    "expires_on": null,
+    "offers": [
+      {
+        "model": "AION UT",
+        "trim": "420 Standard",
+        "amount": 489900,
+        "price_date": null,
+        "warranty": null,
+        "warranty_url": null
+      },
+      {
+        "model": "AION UT",
+        "trim": "500 Premium",
+        "amount": 589900,
+        "price_date": null,
+        "warranty": null,
+        "warranty_url": null
+      }
+    ]
+  },
+  {
+    "id": "ID-BYD",
+    "version": 1,
+    "publisher": "BYD Indonesia",
+    "url": "https://www.byd.com/id/pricelist",
+    "country": "印度尼西亚",
+    "market": "雅加达",
+    "currency": "IDR",
+    "price_type": "otr",
+    "condition": "雅加达上路起价（OTR），其他地区的费用可能不同。",
+    "observed_on": "2026-12-25",
+    "expires_on": null,
+    "offers": [
+      {
+        "model": "BYD DOLPHIN",
+        "trim": "Dynamic · Standard Range",
+        "amount": 369000000,
+        "price_date": "4 Februari 2025",
+        "warranty": "品牌曾公布整车质保 6 年或 15 万公里，订购前核对合同。",
+        "warranty_url": "https://www.byd.com/id/newsroom/berpetualang-bersama-byd--garansi-purnajual-diberikan-untuk-kete"
+      },
+      {
+        "model": "BYD DOLPHIN",
+        "trim": "Premium · Extended Range",
+        "amount": 429000000,
+        "price_date": "4 Februari 2025",
+        "warranty": "品牌曾公布整车质保 6 年或 15 万公里，订购前核对合同。",
+        "warranty_url": "https://www.byd.com/id/newsroom/berpetualang-bersama-byd--garansi-purnajual-diberikan-untuk-kete"
+      },
+      {
+        "model": "BYD ATTO 1",
+        "trim": "Standard · Standard Range",
+        "amount": 199000000,
+        "price_date": "June 2026",
+        "warranty": null,
+        "warranty_url": null
+      },
+      {
+        "model": "BYD ATTO 1",
+        "trim": "Dynamic · Standard Range",
+        "amount": 210000000,
+        "price_date": "June 2026",
+        "warranty": null,
+        "warranty_url": null
+      },
+      {
+        "model": "BYD ATTO 1",
+        "trim": "Premium · Long Range",
+        "amount": 245000000,
+        "price_date": "June 2026",
+        "warranty": null,
+        "warranty_url": null
+      }
+    ]
+  }
+]

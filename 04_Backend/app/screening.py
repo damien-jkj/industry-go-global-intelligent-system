@@ -6,6 +6,7 @@ from .admission import Mode, admit
 from .scope import Industry
 from .policy_notes import reading_note
 from .process_guides import process_guides
+from .retail import retail_snapshot
 
 PRODUCTS = {
     'vehicle': '全新纯电乘用整车',
@@ -92,6 +93,7 @@ def screen_product(q, rows):
     if not kind:
         return dict(result,scope='country_industry_reference_only',evidence=allowed,
                     status='needs_verification' if allowed else 'no_evidence')
+    result['retail_references'] = retail_snapshot(q.country, kind, mode, q.business)
     result['process_guides'] = process_guides(local,q,INDEX) if mode == 'standard' else []
     actions = list(CHECKS[kind])
     if q.business=='当地生产投资':

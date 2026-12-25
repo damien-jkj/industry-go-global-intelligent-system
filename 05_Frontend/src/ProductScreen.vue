@@ -1,4 +1,5 @@
 <script setup>
+import RetailReferences from './RetailReferences.vue'
 import {computed,ref,watch,onBeforeUnmount} from 'vue'
 import {screenCompliance} from './api'
 import {modeNames} from './reviewLabels'
@@ -81,6 +82,7 @@ async function check(){
     <p>{{r.reason}}{{r.reviewed?'':'（原文待复核）'}}</p>
    </article>
   </details>
+  <RetailReferences v-if="result.retail_references?.length" :pages="result.retail_references"/>
  </div>
 </section>
 </template>

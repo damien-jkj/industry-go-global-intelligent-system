@@ -46,7 +46,7 @@
 | 市场规模与变化 | POST decision/research 的 year、fields、markets[].cells、history、growth | 请求显式传 year 和 review_mode。按指标名与单位查 fields，再按同一索引取值。检查 conflict、items 和基期；上年缺失或为零不算同比。百分数已经按百分单位返回 |
 | 市场依据 | POST decision/scan 的 markets[].capacity、shares、trends、sources；GET sources/{id} 的 version 与 observations | 不能只取扫描首条或默认最新年。保有量从年度研究取。按 items[].id 连接 sources[id]，核对国家、版本、年份、单位、原值。若资料更新或卡片缺失，重取一致快照或暂缓该条 |
 | 产业链及供需 | 扫描的 structure、signals、gaps、limitations | 关键词命中仅作线索。无同商品、同口径供需量则不报缺口；企业试算另标假设。电池出口时整车销量只作行业背景 |
-| 竞品、渠道与价格 | 库内尚无可用的统一在售车型价目接口 | D4 补车型、配置、币种、价格类型、市场、观察日、促销截止、质保和来源。过期促销不进入现价排序。企业采购价与公开零售价分开 |
+| 竞品、渠道与价格 | POST compliance/screen 的 retail_references，限一般贸易纯电乘用整车的标准和探索模式 | 按 market、currency、price_type 分开展示。offers 中 price_date 保留官网时间精度，observed_on 为收录日期。保留配置、质保出处、condition、url、version。只作历史参考，不用于采购试算、进口计税或最低价排序。无截止日不能推断促销持续到计划月份 |
 | 政策影响 | GET sources/{id} 的 publisher、url、location、published、period、scope、reviewStatus、policyState | D4 补结构化起止、适用主体、产品、措施、条款、版本及替代关系。按进口月核对，跨月变动时追问日期。历史窗口只用于解释排除；产业补贴、进口优惠和强制义务分列 |
 | 关税、认证与登记 | POST compliance/screen 接收 country、industry、product、product_type、business、import_month、origin_document 和 review_mode | 按商品和月份展示 matched、excluded 与 gaps。证据按 source_id 关联 evidence。product_match_verified 为假时不确认车型适用。关税和资格为空时不参与报价 |
 | 进口办理参考 | 商品初筛的 process_guides，限标准模式一般贸易出口 | 仅放在准备材料章节，保留 note、source_id、version、url、page_sha256 及复核状态。reference_only 表示只有办理参考。不得据此确认税率、许可、优惠资格或补齐缺失的政策证据 |
