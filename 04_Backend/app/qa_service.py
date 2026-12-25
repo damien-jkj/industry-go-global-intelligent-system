@@ -56,7 +56,7 @@ def model_json(messages):
         raise HTTPException(status,detail={'code':code,'request_id':request_id}) from None
 
 def model_record(record):
-    keys=['id','country','industry','kind','title','publisher','published','period','reviewStatus','curation','scope','impact','applicableCountries']
+    keys=['admission','id','country','industry','kind','title','publisher','published','period','reviewStatus','curation','scope','impact','applicableCountries']
     result={k:record[k] for k in keys if k in record}
     result['summary']=str(record.get('summary',''))[:3000]
     if record.get('observations'):result['observations']=record['observations'][:24]
@@ -151,7 +151,14 @@ def answer_question(body,rows):
     if history and not preparation['topics']:
         previous=next((m['content'] for m in reversed(history) if m['role']=='user'),'')
         retrieval_question=previous[:1000]+'\n'+body.question
+    from .admission import admit, mode_for
+    mode = mode_for(body)
+    rows = admit(rows, mode)
     direct,comparison=retrieve(retrieval_question,body.country,body.industry,rows)
+    if mode == 'standard' and not direct:
+        raise HTTPException(422,detail={'code':'NO_STANDARD_EVIDENCE'})
+    if mode == 'strict' and not direct:
+        raise HTTPException(422,detail={'code':'NO_REVIEWED_EVIDENCE'})
     preparation['used_history']=retrieval_question!=body.question
     if not direct and not comparison:return dict(general_analysis(body),query_preprocessing=preparation)
     config=model_status()

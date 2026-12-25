@@ -1,4 +1,6 @@
 <script setup>
+import EvidenceMode from './EvidenceMode.vue'
+import {reviewLabel} from './reviewLabels'
 import {computed,nextTick,onBeforeUnmount,onMounted,ref,shallowRef} from 'vue'
 import {ArrowUp,BookOpen,Check,ChevronDown,Copy,MessageSquare,Plus,RefreshCw,Search,Square,Sparkles,X} from 'lucide-vue-next'
 import {countryNames} from './countries'
@@ -9,25 +11,25 @@ import AIJudgment from './AIJudgment.vue'
 
 let sequence=0
 const uid=()=>`${Date.now()}-${++sequence}`
-const makeChat=(country='泰国',industry='新能源汽车')=>({id:uid(),country,industry,title:'新对话',draft:'',turns:[]})
+const makeChat=(country='泰国',industry='新能源汽车',reviewMode='standard')=>({id:uid(),country,industry,reviewMode,title:'新对话',draft:'',turns:[]})
 const chats=ref([makeChat()]),activeId=ref(chats.value[0].id),request=shallowRef(null),status=ref(null),feed=ref(null),input=ref(null),copied=ref(''),showHistory=ref(false)
 const current=computed(()=>chats.value.find(c=>c.id===activeId.value)),busy=computed(()=>!!request.value)
 const examples=computed(()=>current.value.industry==='新能源汽车'?['2027 年整车出口，还是本地组装？','市场规模有多大，近两年趋势如何？','当地充电网络的覆盖情况如何？','需要关注哪些税费与认证要求？']:['这个市场的消费需求与增长趋势如何？','进入当地市场需要核验哪些资质和税费？','与周边国家相比，有哪些机会和限制？','请列出值得优先核查的信息与来源。'])
-const errorMessages={MODEL_NOT_CONFIGURED:'模型未配置，请在后端配置密钥并启用模型。',MODEL_TIMEOUT:'回答超时了，可以缩小问题范围后重试。',MODEL_CONNECTION_FAILED:'模型服务连接中断，请检查后端网络或代理。',MODEL_AUTH_FAILED:'模型服务认证失败，请核对后端密钥与权限。',MODEL_RATE_LIMITED:'模型服务限流或额度受限，请稍后重试。',MODEL_CONFIG_INVALID:'模型请求配置有误，请核对模型名称和参数。',MODEL_UPSTREAM_ERROR:'模型服务暂时异常，请稍后重试。',MODEL_OUTPUT_TRUNCATED:'回答超出长度限制，可以缩小范围后重试。',MODEL_RESPONSE_INVALID:'模型返回格式异常，本轮回答未展示。',MODEL_EVIDENCE_INVALID:'回答未通过引用校验，本轮内容未展示。'}
+const errorMessages={NO_STANDARD_EVIDENCE:'标准模式下未找到匹配的目标国资料，未调用模型。可切换探索模式查看待核验资料。',NO_REVIEWED_EVIDENCE:'没有匹配的目标国人工复核资料，本轮未调用模型。可调整问题或取消仅用已人工复核资料。',MODEL_NOT_CONFIGURED:'模型未配置，请在后端配置密钥并启用模型。',MODEL_TIMEOUT:'回答超时了，可以缩小问题范围后重试。',MODEL_CONNECTION_FAILED:'模型服务连接中断，请检查后端网络或代理。',MODEL_AUTH_FAILED:'模型服务认证失败，请核对后端密钥与权限。',MODEL_RATE_LIMITED:'模型服务限流或额度受限，请稍后重试。',MODEL_CONFIG_INVALID:'模型请求配置有误，请核对模型名称和参数。',MODEL_UPSTREAM_ERROR:'模型服务暂时异常，请稍后重试。',MODEL_OUTPUT_TRUNCATED:'回答超出长度限制，可以缩小范围后重试。',MODEL_RESPONSE_INVALID:'模型返回格式异常，本轮回答未展示。',MODEL_EVIDENCE_INVALID:'回答未通过引用校验，本轮内容未展示。'}
 async function check(){try{status.value=(await api.get('/model/status')).data}catch{status.value=null}}
 function scrollBottom(){nextTick(()=>{if(feed.value)feed.value.scrollTo({top:current.value.turns.length?feed.value.scrollHeight:0,behavior:current.value.turns.length?'smooth':'instant'})})}
 function scrollToTurn(id){nextTick(()=>{const el=feed.value?.querySelector(`[data-turn-id="${id}"]`);if(el)feed.value.scrollTo({top:el.getBoundingClientRect().top-feed.value.getBoundingClientRect().top+feed.value.scrollTop-22,behavior:'smooth'})})}
 function resizeInput(){nextTick(()=>{if(input.value){input.value.style.height='auto';input.value.style.height=Math.min(input.value.scrollHeight,160)+'px'}})}
-function newChat(country=current.value.country,industry=current.value.industry){if(busy.value)return;const c=makeChat(country,industry);chats.value.unshift(c);activeId.value=c.id;showHistory.value=false;scrollBottom();nextTick(()=>input.value?.focus())}
+function newChat(country=current.value.country,industry=current.value.industry,reviewMode=current.value.reviewMode){if(busy.value)return;const c=makeChat(country,industry,reviewMode);chats.value.unshift(c);activeId.value=c.id;showHistory.value=false;scrollBottom();nextTick(()=>input.value?.focus())}
 function switchChat(id){if(busy.value)return;activeId.value=id;showHistory.value=false;resizeInput();scrollBottom()}
-function changeScope(key,value){if(busy.value||current.value[key]===value)return;const c=current.value;if(c.turns.length)newChat(key==='country'?value:c.country,key==='industry'?value:c.industry);else c[key]=value}
+function changeScope(key,value){if(busy.value||current.value[key]===value)return;const c=current.value;if(c.turns.length)newChat(key==='country'?value:c.country,key==='industry'?value:c.industry,key==='reviewMode'?value:c.reviewMode);else c[key]=value}
 function source(turn,id){return turn.result?.evidence?.find(r=>r.id===id)}
 function safeUrl(url){try{const u=new URL(url);return ['https:','http:'].includes(u.protocol)?u.href:undefined}catch{return undefined}}
 function answerText(result){return [result.assessment?.conclusion,result.assessment?.rationale,...(result.assessment?.limitations||[]),...(result.recommendations||[]).map(i=>i.text+'：'+i.rationale),result.general_advice,...(result.direct_answers||[]).map(i=>i.text),...(result.analogies||[]).map(i=>i.text),...(result.gaps||[])].filter(Boolean).join('\n\n')}
 function historyBefore(chat,index){return chat.turns.slice(0,index).filter(t=>t.state==='done').slice(-3).flatMap(t=>[{role:'user',content:t.question.slice(0,2000)},{role:'assistant',content:answerText(t.result).slice(0,2000)||'本轮没有足够依据形成结论。'}])}
 async function run(chat,turn,index){
  const active={controller:new AbortController(),chat,turn};request.value=active;turn.state='pending';turn.error='';scrollBottom()
- try{const {data}=await askQuestion({country:chat.country,industry:chat.industry,question:turn.question,history:historyBefore(chat,index)},{signal:active.controller.signal});if(request.value===active){turn.result=data;turn.state='done'}}
+ try{const {data}=await askQuestion({review_mode:chat.reviewMode,country:chat.country,industry:chat.industry,question:turn.question,history:historyBefore(chat,index)},{signal:active.controller.signal});if(request.value===active){turn.result=data;turn.state='done'}}
  catch(e){if(request.value!==active)return;turn.state='error';const detail=e.response?.data?.detail;turn.error=e.response?.status===401?'登录已失效，请重新登录。':errorMessages[detail?.code]||(e.code==='ECONNABORTED'?'等待回答超时，请检查后端后重试。':!e.response?'无法连接后端，请确认服务正在运行。':'回答生成失败，请稍后重试。');if(detail?.request_id)turn.error+=` 错误编号：${detail.request_id}`}
  finally{if(request.value===active){request.value=null;scrollToTurn(turn.id);nextTick(()=>input.value?.focus({preventScroll:true}))}}
 }
@@ -51,9 +53,10 @@ onMounted(check);onBeforeUnmount(stop)
  <div class="chat-main">
   <header class="chat-header">
    <div class="chat-brand"><button class="history-toggle" aria-label="展开对话列表" :aria-expanded="showHistory" aria-controls="qa-conversation-list" title="最近对话" @click="showHistory=!showHistory"><MessageSquare :size="19"/></button><strong>智能问答</strong><span class="chat-model">{{status?.model||'研究助手'}}</span></div>
-   <div class="chat-scope" title="切换国家或行业会开启新对话">
+   <div class="chat-scope" title="切换国家、行业或复核范围会开启新对话">
    <el-select filterable :model-value="current.country" aria-label="问答目标国家" :disabled="busy" @update:model-value="v=>changeScope('country',v)"><el-option v-for="c in countryNames" :key="c" :label="c" :value="c"/></el-select>
    <el-select :model-value="current.industry" aria-label="问答行业" :disabled="busy" @update:model-value="v=>changeScope('industry',v)"><el-option v-for="i in ['新能源汽车']" :key="i" :label="i" :value="i"/></el-select>
+   <EvidenceMode :model-value="current.reviewMode" :disabled="busy" @update:model-value="v=>changeScope('reviewMode',v)"/>
    <span class="connection-state" :class="{ready:status?.enabled&&status?.key_configured}"><i/>{{status?.enabled&&status?.key_configured?'模型已配置':status?'模型未就绪':'未读取模型状态'}}</span>
   </div>
    <div class="chat-header-actions"><button class="chat-icon" :disabled="busy" title="刷新模型状态" aria-label="刷新模型状态" @click="check"><RefreshCw :size="16"/></button><button class="mobile-new chat-icon" :disabled="busy" aria-label="新建对话" @click="newChat()"><Plus :size="19"/></button></div>
@@ -68,6 +71,7 @@ onMounted(check);onBeforeUnmount(stop)
       <div v-else-if="turn.state==='cancelled'" class="chat-interrupted"><p>已停止等待本轮回答。</p><small>模型端请求可能继续处理，本轮不计入追问上下文。</small><button v-if="index===current.turns.length-1" class="chat-action" :disabled="busy" @click="retry(turn)"><RefreshCw :size="14"/>重新生成</button></div>
       <div v-else-if="turn.state==='error'" class="chat-failure" role="alert"><p>{{turn.error}}</p><button v-if="index===current.turns.length-1" class="chat-action" :disabled="busy" @click="retry(turn)"><RefreshCw :size="14"/>重试本轮</button></div>
       <template v-else-if="turn.result">
+       <p v-if="turn.result.unreviewed_source_ids?.length" role="note" style="color:#895311">本次引用中有 {{turn.result.unreviewed_source_ids.length}} 份资料未经人工复核，请对照原文。</p>
        <AIJudgment :result="turn.result"/>
        <div v-if="turn.result.general_advice" class="chat-answer-section"><h2>通用分析</h2><small>未检索到可引用依据，以下内容基于模型知识。</small><p>{{turn.result.general_advice}}</p></div>
        <div v-if="turn.result.direct_answers?.length" class="chat-answer-section"><h2>依据支持的回答</h2><div v-for="(item,n) in turn.result.direct_answers" :key="n" class="answer-paragraph"><p>{{item.text}}</p><div class="citation-row"><a v-for="id in item.source_ids" :key="id" :href="safeUrl(source(turn,id)?.url)" target="_blank" rel="noopener noreferrer" :title="`${source(turn,id)?.title||id} · ${source(turn,id)?.reviewStatus||''}`"><BookOpen :size="12"/>{{source(turn,id)?.title||id}}<span>↗</span></a></div></div></div>
@@ -76,7 +80,7 @@ onMounted(check);onBeforeUnmount(stop)
        <p v-if="!turn.result.assessment&&!turn.result.recommendations?.length&&!turn.result.general_advice&&!turn.result.direct_answers?.length&&!turn.result.analogies?.length" class="chat-empty-answer">本轮尚无足够依据支持结论，可以补充产品、年份或缩小问题范围。</p>
        <details v-if="turn.result.query_preprocessing" class="chat-detail chat-preprocessing"><summary><Search :size="14"/>问题解析 <span>本地规则预处理</span><ChevronDown :size="14"/></summary><p>识别主题：{{turn.result.query_preprocessing.topics.join('、')||'未识别明确主题'}}</p><p v-if="turn.result.query_preprocessing.keywords.length">检索关键词：{{turn.result.query_preprocessing.keywords.join('、')}}</p><p v-if="turn.result.query_preprocessing.years.length">提问年份：{{turn.result.query_preprocessing.years.join('、')}}（不代表资料数据期）</p><p v-if="turn.result.query_preprocessing.term_expansions.length">术语扩展：{{turn.result.query_preprocessing.term_expansions.map(t=>t.term+' → '+t.search_term).join('；')}}</p><small>{{turn.result.query_preprocessing.used_history?'本轮为短追问，检索参考了上一轮问题主题。':'按本轮问题识别检索主题。'}} 原始提问保留用于回答，预处理不额外调用模型。</small></details>
        <details v-if="turn.result.tips?.length" class="chat-detail chat-tips"><summary><Sparkles :size="14"/>温馨提示 <span>{{turn.result.tips.length}} 项</span><ChevronDown :size="14"/></summary><QAGuidance :tips="turn.result.tips" :sources="turn.result.evidence||[]" requested/></details>
-       <details v-if="turn.result.evidence?.length" class="chat-detail chat-sources"><summary><BookOpen :size="14"/>来源与资料版本 <span>{{turn.result.evidence.length}} 条</span><ChevronDown :size="14"/></summary><article v-for="r in turn.result.evidence" :key="r.id"><a :href="safeUrl(r.url)" target="_blank" rel="noopener noreferrer">{{r.title}} ↗</a><small>{{r.id}} · {{r.country}} · 版本 {{r.version||1}} · {{r.reviewStatus}}</small><p>{{r.period}}</p><p>{{r.scope}}</p><ResearchDetails :record="r"/></article></details>
+       <details v-if="turn.result.evidence?.length" class="chat-detail chat-sources"><summary><BookOpen :size="14"/>来源与资料版本 <span>{{turn.result.evidence.length}} 条</span><ChevronDown :size="14"/></summary><article v-for="r in turn.result.evidence" :key="r.id"><a :href="safeUrl(r.url)" target="_blank" rel="noopener noreferrer">{{r.title}} ↗</a><small>{{r.id}} · {{r.country}} · 版本 {{r.version||1}} · {{reviewLabel(r)}}</small><p>{{r.period}}</p><p>{{r.scope}}</p><ResearchDetails :record="r"/></article></details>
        <div class="chat-answer-footer"><button class="chat-action" @click="copy(turn)"><Check v-if="copied===turn.id" :size="14"/><Copy v-else :size="14"/>{{copied===turn.id?'已复制':'复制'}}</button><button v-if="index===current.turns.length-1" class="chat-action" :disabled="busy" @click="retry(turn)"><RefreshCw :size="14"/>重新生成</button><small>{{turn.result.model_used?'模型已生成 · 引用分区已校验':'未调用模型'}}</small></div><small v-if="turn.copyError" role="status">{{turn.copyError}}</small>
       </template>
      </div></div>
@@ -116,7 +120,7 @@ onMounted(check);onBeforeUnmount(stop)
 .chat-icon,.history-toggle{display:flex;align-items:center;justify-content:center;width:36px;height:36px;border:0;border-radius:9px;background:none;color:#72828d}
 .chat-icon:hover,.history-toggle:hover{background:#f1f5f6;color:#284f61}
 .history-toggle,.mobile-new{display:none}
-.chat-scope{display:flex;align-items:center;gap:10px;padding:0 36px 17px;border-bottom:1px solid #f0f3f5;flex-shrink:0}
+.chat-scope{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:0 36px 17px;border-bottom:1px solid #f0f3f5;flex-shrink:0}
 .chat-scope :deep(.el-select){width:160px}
 .chat-scope :deep(.el-select__wrapper){min-height:37px;border-radius:9px;box-shadow:0 0 0 1px #e2e8ec inset;background:#fff;font-size:14px}
 .connection-state{display:flex;align-items:center;gap:7px;margin-left:auto;font-size:12px;white-space:nowrap;color:#7c8c96}
@@ -211,7 +215,7 @@ onMounted(check);onBeforeUnmount(stop)
 .chat-brand{gap:11px;flex-shrink:0}
 .chat-brand strong{font-size:19px;font-weight:550;letter-spacing:0}
 .chat-model{font-size:11px;color:#82939f;padding-left:11px}
-.chat-scope{display:flex;align-items:center;flex-wrap:nowrap;gap:9px;margin-left:auto;padding:0;border:0;min-width:0}
+.chat-scope{display:flex;flex-wrap:wrap;align-items:center;flex-wrap:nowrap;gap:9px;margin-left:auto;padding:0;border:0;min-width:0}
 .chat-scope :deep(.el-select){width:130px}
 .chat-scope :deep(.el-select:nth-child(2)){width:150px}
 .chat-scope :deep(.el-select__wrapper){min-height:34px;background:#fff;font-size:13px;border-radius:8px;box-shadow:0 0 0 1px #e4eaee inset}

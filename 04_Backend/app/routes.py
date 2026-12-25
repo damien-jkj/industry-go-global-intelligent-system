@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 import json,os,hashlib,secrets,time
 import httpx
 from fastapi import APIRouter,Depends,HTTPException,Header
@@ -39,7 +40,12 @@ def revise(source_id:str,body:Revision,user=Depends(reviewer)):
         row=c.source_for_update(source_id)
         if not row:raise HTTPException(404,detail={'code':'SOURCE_NOT_FOUND'})
         if row['version']!=body.expected_version:raise HTTPException(409,detail={'code':'VERSION_CONFLICT'})
-        data=json.loads(row['body']);data.update(summary=body.summary,reviewStatus=body.reviewStatus);version=row['version']+1;payload=json.dumps(data,ensure_ascii=False)
+        data=json.loads(row['body'])
+        reviewed=body.reviewStatus=='已人工复核'
+        data.update(summary=body.summary.strip(), reviewStatus=body.reviewStatus,
+                    reviewedAt=datetime.now(timezone.utc).isoformat() if reviewed else None)
+        version=row['version']+1
+        payload=json.dumps(data,ensure_ascii=False)
         c.execute('UPDATE sources SET version=?,body=? WHERE id=?',(version,payload,source_id));c.execute('INSERT INTO revisions VALUES(?,?,?,?,?)',(source_id,version,payload,user['account'],time.time()));c.commit();return dict(data,version=version)
     finally:c.close()
 @router.get('/sources/{source_id}/versions')
@@ -51,7 +57,11 @@ class ConversationMessage(BaseModel):
     role:Literal['user','assistant']
     content:str=Field(min_length=1,max_length=2000,pattern=r'.*\S.*')
 
+from .admission import Mode
+
 class Question(BaseModel):
+    include_pending:bool=True
+    review_mode:Mode|None=None
     country:str=Field(min_length=1,max_length=80)
     industry:Industry
     question:str=Field(min_length=1,max_length=2000)

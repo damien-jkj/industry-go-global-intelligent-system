@@ -156,7 +156,7 @@ def create_job(provider,actor,params=None,scheduled=False):
     with e.begin() as c:
         if not claim_slot(c,provider,now,scheduled):return None
         job=uuid.uuid4().hex
-        body={'runtime_tracking':True,'submitted_at':now,'params':params,'actor':actor,'progress':'等待执行','counts':{'received':0,'added':0,'duplicates':0,'irrelevant':0,'metadata_only':0,'ai_used':0,'ai_attempts':0},'notes':[]}
+        body={'runtime_tracking':True,'submitted_at':now,'scheduled':scheduled,'params':params,'actor':actor,'progress':'等待执行','counts':{'received':0,'added':0,'duplicates':0,'irrelevant':0,'metadata_only':0,'ai_used':0,'ai_attempts':0},'notes':[]}
         c.execute(insert(academic_jobs).values(id=job,provider=provider,status='running',body=json.dumps(body,ensure_ascii=False),created=now))
         c.execute(insert(refresh_jobs).values(id=job,source_id=feed_id,actor=actor,started=now,status='running'))
     return job
@@ -168,6 +168,8 @@ def run_job(job_id):
         job=c.execute(select(academic_jobs).where(academic_jobs.c.id==job_id)).mappings().one()
         saved=c.execute(select(academic_configs).where(academic_configs.c.provider==job['provider'])).mappings().first()
     provider=job['provider'];body=json.loads(job['body']);params=academic_params(body['params']);counts=body['counts'];paging=json.loads(saved['paging']) if saved else {};state='failed';errors=[]
+    refresh_newest=body.get('scheduled',False) and params['sort']=='newest'
+    next_query_key='_scheduled_next' if refresh_newest else '_next'
     started=time.monotonic()
     def progress(value):
         body['progress']=value
@@ -187,14 +189,15 @@ def run_job(job_id):
         if agent:
             paging={}
         queries=search_queries(params)
-        start=paging.get('_next',0)%len(queries);queries=queries[start:]+queries[:start]
+        start=paging.get(next_query_key,0)%len(queries);queries=queries[start:]+queries[:start]
         for index,(country,industry,direction,query) in enumerate(queries):
             check_stop(job_id)
             if index>=QUERY_PAGE_BUDGET:body['notes'].append('本轮达到 18 个查询页上限，下一轮接续剩余研究方向');break
             if counts['added']>=params['limit'] or time.monotonic()-started>1500:break
             if agent:
                 agent.begin(index,query)
-            page=paging.get(query,0)
+            # New publications can move the first page between scheduled runs.
+            page=0 if refresh_newest else paging.get(query,0)
             progress('检索 '+query+' · 第 '+str(page+1)+' 页')
             try:items,ended=interruptible_call(job_id,lambda:request_page(provider,query,params,page),timeout=90)
             except AcademicError as exc:
@@ -245,8 +248,8 @@ def run_job(job_id):
                 except IntegrityError:counts['duplicates']+=1
             if agent:
                 agent.finish(queries,queries[index],len(items))
-            if complete:paging[query]=0 if ended or page>=198 else page+1
-            paging['_next']=(start+index+1)%len(queries)
+            if complete and not refresh_newest:paging[query]=0 if ended or page>=198 else page+1
+            paging[next_query_key]=(start+index+1)%len(queries)
             progress('已发现 '+str(counts['added'])+' 篇候选')
             time.sleep(1)
         check_stop(job_id)

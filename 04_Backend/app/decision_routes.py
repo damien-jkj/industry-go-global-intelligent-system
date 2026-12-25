@@ -7,10 +7,13 @@ from .decision_service import build_scan,calculate_scenario
 router=APIRouter(prefix='/api/decision',tags=['决策实验室'])
 from .markets import Country,ISO
 from .scope import Industry
+from .admission import Mode, admit, mode_for
+
 class Scan(BaseModel):
     countries:list[Country]=Field(min_length=1,max_length=len(ISO))
     industry:Industry
     include_pending:bool=True
+    review_mode:Mode|None=None
     focus:str=Field(default='',max_length=200)
     @model_validator(mode='after')
     def unique(self):self.countries=list(dict.fromkeys(self.countries));self.focus=self.focus.strip();return self
@@ -28,7 +31,7 @@ class Scenario(BaseModel):
 
 @router.post('/scan')
 def scan(body:Scan,user=Depends(current_user)):
-    return build_scan(body.countries,body.industry,read_sources(),body.include_pending,body.focus)
+    return build_scan(body.countries,body.industry,read_sources(),body.include_pending,body.focus,mode_for(body))
 
 @router.post('/scenario')
 def scenario(body:Scenario,user=Depends(current_user)):
@@ -39,6 +42,7 @@ class Analysis(BaseModel):
     country:Country
     industry:Industry
     include_pending:bool=True
+    review_mode:Mode|None=None
     focus:str=Field(default='',max_length=200)
 
 @router.post('/analyze')
@@ -46,12 +50,12 @@ def analyze(body:Analysis,user=Depends(current_user)):
     from types import SimpleNamespace
     from .qa_service import answer_question
     rows=read_sources()
-    scan=build_scan([body.country],body.industry,rows,body.include_pending,body.focus)
+    scan=build_scan([body.country],body.industry,rows,body.include_pending,body.focus,mode_for(body))
     ids=set(scan['sources'])
     selected=[r for r in rows if r['id'] in ids]
     question=f'针对{body.country}的{body.industry}，分析产业结构与产业链环节、市场规模及增长趋势、需求与可用供给的缺口。企业关注点：{body.focus or "尚未指定细分产品"}。区分数据事实、历史统计、预测和推断；逐项引用资料编号与年份。不能根据论文数量、销量或产能单独断言供不应求。缺同口径供需量时明确不能计算实际缺口。给出可验证的研究判断及补数顺序，不承诺订单或投资收益。'
-    answer=answer_question(SimpleNamespace(country=body.country,industry=body.industry,question=question),selected)
-    return {'country':body.country,'industry':body.industry,'include_pending':body.include_pending,'generated_at':scan['generated_at'],'analysis':answer,'source_versions':{r['id']:r.get('version',1) for r in answer['evidence']}}
+    answer=answer_question(SimpleNamespace(country=body.country,industry=body.industry,question=question,review_mode=mode_for(body)),selected)
+    return {'country':body.country,'industry':body.industry,'review_mode':mode_for(body),'include_pending':mode_for(body)!='strict','generated_at':scan['generated_at'],'analysis':answer,'source_versions':{r['id']:r.get('version',1) for r in answer['evidence']}}
 
 from fastapi import BackgroundTasks, HTTPException
 from .update_routes import admin
@@ -66,7 +70,7 @@ class Research(Scan):
 
 @router.post('/research')
 def market_research(body:Research,user=Depends(current_user)):
-    rows=[r for r in read_sources() if body.include_pending or r.get('reviewStatus')=='已人工复核']
+    rows=admit(read_sources(),mode_for(body))
     return research(rows,body.countries,body.year,[body.scale,100-body.scale])
 
 

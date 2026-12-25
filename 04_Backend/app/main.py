@@ -25,9 +25,11 @@ def health():
 
 @app.get('/api/sources')
 def sources(country: str | None = None, industry: Industry | None = None,
-            curation: Literal['ai','manual'] | None = None, kind: Literal['市场数据','政策公告','业务指引','学术研究与行业调查'] | None = None, q: str = Query('',max_length=200),
+            review_status: Literal['待人工复核','AI审核通过','已人工复核'] | None = None,
+            curation: Literal['ai','manual','rule'] | None = None, kind: Literal['市场数据','政策公告','业务指引','学术研究与行业调查'] | None = None, q: str = Query('',max_length=200),
             page: int = Query(1,ge=1), page_size: int = Query(10,ge=1,le=50)):
     rows=[r for r in records() if (not country or r['country']==country or country in r.get('applicableCountries',[])) and
+          (not review_status or r.get('reviewStatus')==review_status) and
           (not industry or r['industry']==industry) and (not kind or r['kind']==kind) and (not curation or r['curation']==curation) and
           (not q.strip() or q.strip().casefold() in (r['title']+' '+r['summary']+' '+r['publisher']+' '+json.dumps(r.get('research',{}),ensure_ascii=False)).casefold())]
     return {'items':rows[(page-1)*page_size:page*page_size], 'total':len(rows),'page':page,'page_size':page_size,'mode':'curated_snapshot'}

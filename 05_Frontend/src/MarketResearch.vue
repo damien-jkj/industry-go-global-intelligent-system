@@ -1,4 +1,5 @@
 <script setup>
+import {modeNames} from './reviewLabels'
 import {ref,computed,onMounted,onBeforeUnmount,nextTick} from 'vue'
 import * as echarts from 'echarts/core'
 import {LineChart} from 'echarts/charts'
@@ -13,7 +14,7 @@ const props=defineProps({scan:Object,admin:Boolean,changed:Boolean})
 defineEmits(['source','refresh'])
 const data=ref(null),year=ref(new Date().getFullYear()-1),scale=ref(50),plot=ref(),busy=ref(false),error=ref(''),notice=ref(''),selected=ref(null)
 let chart,observer,disposed=false
-const params=()=>({industry:props.scan.industry,countries:props.scan.countries,include_pending:props.scan.include_pending,year:year.value,scale:scale.value})
+const params=()=>({industry:props.scan.industry,countries:props.scan.countries,review_mode:props.scan.review_mode,year:year.value,scale:scale.value})
 const cells=computed(()=>data.value?.markets.flatMap(m=>m.cells).filter(Boolean)||[])
 const plan=computed(()=>data.value?.plan||[])
 const fmt=v=>v==null?'—':v.toLocaleString('zh-CN')
@@ -71,8 +72,8 @@ onMounted(load);onBeforeUnmount(()=>{disposed=true;clear()})
  <header><h2>市场比较</h2><label>统计年度 <select v-model="year" @change="load" :disabled="busy"><option v-for="y in data?.years||[year]" :key="y" :value="y">{{y}}</option></select></label></header>
  <p v-if="error">{{error}} <button @click="load">重试</button></p><p v-if="busy&&!data">正在核对年度指标…</p>
  <template v-if="data">
- <p>{{scan.countries.length}} 个市场 · {{scan.include_pending?'包含待复核资料':'仅人工已复核'}} · {{cells.length}} / {{data.markets.length*data.fields.length}} 项有数据 · {{cells.filter(c=>c.conflict).length}} 项需核对</p>
- <p v-if="!cells.length&&!scan.include_pending">当前范围没有已复核年度值。可勾选“包含尚未经过人工复核的资料”后重新扫描。</p>
+ <p>{{scan.countries.length}} 个市场 · {{modeNames[scan.review_mode]}} · {{cells.length}} / {{data.markets.length*data.fields.length}} 项有数据 · {{cells.filter(c=>c.conflict).length}} 项需核对</p>
+ <p v-if="!cells.length&&!scan.include_pending">当前范围没有已复核年度值。可切换标准模式后重新扫描。</p>
  <nav class="research-modes" aria-label="市场分析功能">
  <button v-for="[id,name] in panels" :key="id" :aria-pressed="mode===id" @click="selectPanel(id)">{{name}}</button>
  </nav>
@@ -89,11 +90,11 @@ onMounted(load);onBeforeUnmount(()=>{disposed=true;clear()})
  <span>{{f.name}}</span><b>{{f.valid}} / {{data.markets.length}}</b>
  <i><em :style="{width:100*f.valid/data.markets.length+'%'}"></em></i>
  <small>{{f.conflicts?f.conflicts+' 项冲突':f.valid?'可比较市场':'暂无可比值'}}</small></button></div>
- <p v-if="coverage[field].best">在有可比值的市场中，{{coverage[field].best.country}} 的{{coverage[field].name}}最高，达 {{fmt(coverage[field].best.cells[field].value)}} {{data.fields[field][1]}}。{{scan.include_pending?'包含待复核资料。':''}}单项数值不代表市场进入优先级。</p>
+ <p v-if="coverage[field].best">在有可比值的市场中，{{coverage[field].best.country}} 的{{coverage[field].name}}最高，达 {{fmt(coverage[field].best.cells[field].value)}} {{data.fields[field][1]}}。{{scan.review_mode==='explore'?'包含待复核资料。':''}}单项数值不代表市场进入优先级。</p>
  </section><section><h3>{{data.fields[field][0]}}趋势 <small>{{data.fields[field][1]}} / 年</small></h3>
  
  <div v-if="data.markets.some(m=>points(m).length)" ref="plot" style="height:310px"></div>
- <p v-else>没有可展示的年度数据。请在资料审核页同步新增资料，并检查复核筛选条件。</p>
+ <p v-else>没有可展示的年度数据。请检查年份和资料范围，或由管理员在「数据采集」中同步年度统计。</p>
  <small v-if="data.markets.length>8">默认显示所选年度该指标排名靠前的 8 个市场，可通过图例调整。扫描统计仍覆盖全部所选市场。</small><small>{{field===6?'HS 870380 进口金额按当年美元计，不能替代销量。':field===2?'公共快慢充接口总数，同一站可有多个接口。':field===3?'仅统计纯电乘用车新注册量。':'纯电与插混合计。保有量统计在用汽车，销量统计当年新车。'}}点击数据点查看来源，点击图例切换国家。缺失年份不连线。</small></section>
  <details class="ranking-panel"><summary>市场排名与偏好设置</summary><section><p>按当年销量和同比增速比较。小市场的低基数可能放大增速，排名未考虑成本、准入或投资回报。</p>
  <label>规模 {{scale}}% <input aria-label="销量规模偏好" type="range" min="0" max="100" step="5" v-model.number="scale" :disabled="busy" @change="load"> 增长 {{100-scale}}%</label>
