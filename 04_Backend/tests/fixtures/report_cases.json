@@ -1,0 +1,33 @@
+{
+  "defaults": {
+    "industry": "新能源汽车",
+    "dispatch_country": "中国",
+    "business": "一般贸易出口",
+    "market_year": 2025,
+    "as_of": "2026-12-25",
+    "import_month": "2027-01",
+    "manufacture_country": null,
+    "origin_document": "unknown",
+    "review_mode": "standard"
+  },
+  "cases": [
+    {
+      "id": "TH-CAR",
+      "input": {"country": "泰国", "product": "全新纯电乘用整车", "product_type": "vehicle", "powertrain": "BEV", "form": "CBU", "use": "passenger"},
+      "expected": {"sales": 138000, "previous_sales": 80400, "growth_pct": 71.64, "sales_share_pct": 23, "stock": 364000, "stock_share_pct": 2, "sales_source": "OWID-EV-THA-2025"},
+      "acceptance": "无经销商、报价、税号或证明也能生成市场初筛。原产材料未知，不计协定减免。"
+    },
+    {
+      "id": "TH-BAT",
+      "input": {"country": "泰国", "product": "单独出口的锂离子动力电池", "product_type": "battery"},
+      "expected": {"context_sales": 138000, "product_sales": null, "vehicle_rules_applicable": false},
+      "acceptance": "整车数据只能作行业背景。排除整车专属措施，不继承车辆税目、登记条件或车辆报价。"
+    },
+    {
+      "id": "ID-CAR",
+      "input": {"country": "印度尼西亚", "product": "全新纯电乘用整车", "product_type": "vehicle", "powertrain": "BEV", "form": "CBU", "use": "passenger"},
+      "expected": {"sales": 115300, "previous_sales": 49150, "growth_pct": 134.59, "sales_share_pct": 15, "stock": 185800, "stock_share_pct": 1, "sales_source": "OWID-EV-IDN-2025"},
+      "acceptance": "从泰国切换后只保留可复用的企业条件。重新查询印尼资料，清除泰国专属证据、价格、渠道及税费。"
+    }
+  ]
+}
