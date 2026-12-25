@@ -1,0 +1,93 @@
+<script setup>
+import {computed,ref,watch,onBeforeUnmount} from 'vue'
+import {screenCompliance} from './api'
+import {modeNames} from './reviewLabels'
+const props=defineProps({country:String,scan:Object,changed:Boolean,result:Object,form:Object})
+const emit=defineEmits(['result','edit'])
+const busy=ref(false),error=ref('')
+const products={vehicle:'全新纯电乘用整车',battery:'单独出口的锂离子动力电池',parts:'整车散件'}
+const request=computed(()=>({
+ country:props.country,industry:props.scan.industry,review_mode:props.scan.review_mode,
+ product:products[props.form.type],product_type:props.form.type,business:props.form.business,
+ import_month:props.form.month||null,dispatch_country:'中国',
+ origin_document:props.form.business==='一般贸易出口'?props.form.document:'unknown'
+}))
+let sequence=0
+function invalidate(){sequence++;busy.value=false;error.value='';emit('result',null)}
+watch([request,()=>props.changed,()=>props.scan.generated_at],invalidate,{flush:'sync'})
+onBeforeUnmount(()=>{sequence++})
+async function check(){
+ if(busy.value||props.changed)return
+ invalidate()
+ const id=sequence
+ busy.value=true
+ try{
+  const {data}=await screenCompliance(request.value)
+  if(id===sequence)emit('result',data)
+ }catch(e){
+  if(id===sequence)error.value=e.response?.status===422?'请检查商品类型和进口月份。':'筛查未完成，请检查登录状态和网络后重试。'
+ }finally{if(id===sequence)busy.value=false}
+}
+</script>
+<template>
+<section class="screening">
+ <h2>{{country}} · 商品壁垒筛查</h2>
+ <p class="scope">中国发货 · {{modeNames[scan.review_mode]}} · 按商品和业务条件筛选已有资料，不自动认定税率或准入资格。</p>
+ <form @submit.prevent="check">
+  <label>出口商品<select :value="form.type" @change="emit('edit',{type:$event.target.value,document:'unknown'})">
+    <option v-for="(name,key) in products" :key="key" :value="key">{{name}}</option>
+  </select></label>
+  <label>业务方式<select :value="form.business" @change="emit('edit',{business:$event.target.value,document:'unknown'})"><option>一般贸易出口</option><option>当地生产投资</option></select></label>
+  <label>预计进口月份（选填）<input type="month" min="2000-01" max="2099-12" :value="form.month" @input="emit('edit',{month:$event.target.value})"></label>
+  <label v-if="form.business==='一般贸易出口'">产地文件<select :value="form.document" @change="emit('edit',{document:$event.target.value})">
+    <option value="unknown">暂不清楚</option><option value="available">已取得</option><option value="unavailable">暂未取得</option>
+  </select></label>
+  <button class="studio-primary" :disabled="busy||changed">{{busy?'正在筛查…':'开始筛查'}}</button>
+ </form>
+ <p v-if="changed" role="status">上方扫描条件已更改，请先重新扫描市场。</p>
+ <p v-if="error" role="alert">{{error}}</p>
+ <div v-if="result&&!changed" aria-live="polite">
+  <h3>{{result.profile}} · 核查重点</h3>
+  <p class="boundary">{{result.boundary}}</p>
+  <dl><template v-for="item in result.checklist" :key="item.title"><dt>{{item.title}}</dt><dd>{{item.action}}</dd></template></dl>
+  <h3>相关资料 · {{result.matched.length}} 条</h3>
+  <p v-if="!result.matched.length" class="empty">在{{modeNames[scan.review_mode]}}下没有符合本次条件的政策或指引。{{scan.review_mode==='explore'?'请补充对应商品的原文依据。':'可在上方切换探索模式，重新扫描后查看待核验线索。'}}没有匹配资料不能推断免税或无需许可。</p>
+  <article v-for="r in result.matched" :key="r.source_id">
+   <div class="topic"><b>{{r.topic}}</b><span :class="{pending:!r.reviewed}">{{r.reviewed?'原文已人工复核':'待复核线索'}}</span></div>
+   <p>{{r.reason}}</p>
+   <small>{{result.evidence.find(s=>s.id===r.source_id)?.period}}</small>
+   <a :href="r.url" target="_blank" rel="noopener noreferrer">{{result.evidence.find(s=>s.id===r.source_id)?.publisher}} · v{{r.version}} ↗</a>
+  </article>
+  <details v-if="result.excluded.length"><summary>查看排除理由 · {{result.excluded.length}} 条</summary>
+   <article v-for="r in result.excluded" :key="r.source_id">
+    <a :href="r.url" target="_blank" rel="noopener noreferrer">{{r.topic}} · v{{r.version}} ↗</a>
+    <p>{{r.reason}}{{r.reviewed?'':'（原文待复核）'}}</p>
+   </article>
+  </details>
+ </div>
+</section>
+</template>
+<style scoped>
+.screening{color:#17384b;font-size:14px;line-height:1.65;overflow-wrap:anywhere}
+.screening h2,.screening p,.screening dd{margin:0}
+.scope,.screening small{color:#526a7a}
+.screening form{margin-top:18px;display:flex;align-items:end;gap:12px;flex-wrap:wrap}
+.screening label{min-width:138px;flex:1;font-size:13px}
+.screening label:first-child{min-width:min(225px,100%)}
+.screening select,.screening input{display:block;width:100%;min-width:0;box-sizing:border-box;font:inherit;color:#17384b;height:40px;background:white;border:1px solid #bfd1da;border-radius:7px;padding:0 8px;margin-top:5px}
+.screening h3{font-size:16px;margin:24px 0 10px}
+.boundary,.empty{padding:12px 15px;background:#eef7fa;border-left:3px solid #137996}
+.screening dl{display:grid;grid-template-columns:auto 1fr;gap:10px 22px;margin-top:17px}
+.screening dt{font-weight:600;color:#264658}
+.screening .studio-primary{height:40px;padding:0 18px;background:#076984;color:white;border:0;border-radius:7px;cursor:pointer;font:inherit;font-weight:600}
+.screening .studio-primary:disabled{opacity:.55;cursor:not-allowed}
+.screening .studio-primary:hover:not(:disabled){background:#085470}
+.screening article{border-top:1px solid #dae5eb;padding:12px 0}
+.screening .topic{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.screening .topic span{font-size:12px;color:#14624c}
+.screening .topic .pending,.screening [role="alert"]{color:#955206}
+.screening a,.screening summary{color:#086885;font-size:13px;cursor:pointer}
+.screening small{margin-right:12px}
+.screening summary{padding:12px 0}
+@media(max-width:570px){.screening label{flex-basis:100%}.screening dl{grid-template-columns:1fr;gap:4px}.screening dd{padding-bottom:10px}}
+</style>

@@ -1,8 +1,9 @@
 ﻿<script setup>
+import ProductScreen from './ProductScreen.vue'
 import EvidenceMode from './EvidenceMode.vue'
 import {modeNames, curationLabel, reviewLabel} from './reviewLabels'
 import {computed,onMounted,reactive,ref,watch} from 'vue'
-import {Compass,Network,ChartNoAxesCombined,ScanLine,Sparkles,ArrowUpRight,Download,RefreshCw,ClipboardList} from 'lucide-vue-next'
+import {ShieldCheck,Compass,Network,ChartNoAxesCombined,ScanLine,Sparkles,ArrowUpRight,Download,RefreshCw,ClipboardList} from 'lucide-vue-next'
 import {api,backendMode} from './api'
 import {countries,featured,regions} from './countries'
 import AIJudgment from './AIJudgment.vue'
@@ -12,7 +13,9 @@ const draft=reactive({countries:[...featured],industry:'新能源汽车',review_
 const scan=ref(null),busy=ref(false),error=ref(''),tab=ref('visual'),activeCountry=ref('泰国'),source=ref(null),done=ref([]),basis=ref('all'),trendKey=ref('')
 const aiBusy=ref(false),aiError=ref(''),aiResult=ref(null),scenarioBusy=ref(false),scenarioError=ref(''),scenarioResult=ref(null)
 const scenario=reactive({product:'',period:'',geography:'泰国',coverage:'',unit:'',demand:'',supply:'',same_basis:false})
-const views=[['visual','可视化分析',ChartNoAxesCombined],['overview','扫描总览',Compass],['structure','产业结构',Network],['capacity','市场容量',ChartNoAxesCombined],['gap','供需缺口',ScanLine],['ai','AI 研判',Sparkles],['actions','补数清单',ClipboardList]]
+const screening=ref(null)
+const productForm=ref({type:'vehicle',business:'一般贸易出口',month:'',document:'unknown'})
+const views=[['visual','可视化分析',ChartNoAxesCombined],['overview','扫描总览',Compass],['screen','商品壁垒筛查',ShieldCheck],['structure','产业结构',Network],['capacity','市场容量',ChartNoAxesCombined],['gap','供需缺口',ScanLine],['ai','AI 研判',Sparkles],['actions','补数清单',ClipboardList]]
 const active=computed(()=>scan.value?.markets.find(m=>m.country===activeCountry.value))
 const changed=computed(()=>scan.value&&JSON.stringify([draft.countries,draft.industry,draft.review_mode,draft.focus.trim()])!==JSON.stringify([scan.value.countries,scan.value.industry,scan.value.review_mode,scan.value.focus]))
 const totals=computed(()=>scan.value?{sources:scan.value.markets.reduce((s,m)=>s+m.source_count,0),metrics:scan.value.markets.reduce((s,m)=>s+m.metric_count,0),gaps:scan.value.markets.reduce((s,m)=>s+m.gaps.length,0),missing:scan.value.actions.length}:null)
@@ -30,8 +33,9 @@ function choose(country,view){activeCountry.value=country;if(view)tab.value=view
 function latestCapacity(m){return m.capacity.filter(p=>p.basis!=='预测值').slice().sort((a,b)=>b.period.localeCompare(a.period)).slice(0,2)}
 async function calculate(){if(!canCalculate.value||scenarioBusy.value)return;scenarioBusy.value=true;scenarioError.value='';const signature=JSON.stringify([activeCountry.value,scenario]);try{const {data}=await api.post('/decision/scenario',{...scenario,country:activeCountry.value,demand:Number(scenario.demand),supply:Number(scenario.supply)});if(signature===JSON.stringify([activeCountry.value,scenario]))scenarioResult.value=data}catch(e){scenarioError.value=failure(e)}finally{scenarioBusy.value=false}}
 async function analyze(){if(aiBusy.value||busy.value||!scan.value)return;aiBusy.value=true;aiError.value='';aiResult.value=null;const country=activeCountry.value;try{const {data}=await api.post('/decision/analyze',{country,industry:scan.value.industry,review_mode:scan.value.review_mode,focus:scan.value.focus},{timeout:135000});if(country===activeCountry.value)aiResult.value=data}catch(e){if(country===activeCountry.value)aiError.value=failure(e)}finally{aiBusy.value=false}}
-function exportPack(){if(!scan.value)return;const pack={type:'产业出海研究扫描记录',exportedAt:new Date().toISOString(),reviewScope:modeNames[scan.value.review_mode],scan:scan.value,completedResearchTasks:done.value,scenario:scenarioResult.value,ai:aiResult.value};const url=URL.createObjectURL(new Blob([JSON.stringify(pack,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=`市场扫描-${scan.value.industry}-${new Date().toISOString().slice(0,10)}.json`;a.click();URL.revokeObjectURL(url)}
-watch(activeCountry,()=>{aiResult.value=null;aiError.value='';scenarioResult.value=null;scenarioError.value='';trendKey.value='';scenario.geography=activeCountry.value})
+function exportPack(){if(!scan.value)return;const pack={type:'产业出海研究扫描记录',exportedAt:new Date().toISOString(),reviewScope:modeNames[scan.value.review_mode],scan:scan.value,screening:changed.value?null:screening.value,completedResearchTasks:done.value,scenario:scenarioResult.value,ai:aiResult.value};const url=URL.createObjectURL(new Blob([JSON.stringify(pack,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=`市场扫描-${scan.value.industry}-${new Date().toISOString().slice(0,10)}.json`;a.click();URL.revokeObjectURL(url)}
+watch([activeCountry,scan,changed],()=>{screening.value=null},{flush:'sync'})
+watch(activeCountry,()=>{productForm.value.document='unknown';aiResult.value=null;aiError.value='';scenarioResult.value=null;scenarioError.value='';trendKey.value='';scenario.geography=activeCountry.value})
 watch(scenario,()=>{scenarioResult.value=null})
 onMounted(runScan)
 </script>
@@ -61,7 +65,8 @@ onMounted(runScan)
    <template v-else>
     <div class="studio-market-switch" aria-label="当前研究市场"><button v-for="c in scan.countries" :key="c" :disabled="aiBusy" :class="{selected:c===activeCountry}" @click="choose(c)">{{c}}</button></div>
     <template v-if="active">
-     <section v-if="tab==='structure'">
+     <ProductScreen v-if="tab==='screen'" :country="activeCountry" :scan="scan" :changed="changed" :result="screening" :form="productForm" @edit="patch=>productForm={...productForm,...patch}" @result="value=>screening=value"/>
+     <section v-else-if="tab==='structure'">
       <div class="studio-section-heading"><div><p class="studio-eyebrow">INDUSTRY STRUCTURE</p><h2>{{active.country}} · 产业链与结构</h2></div></div><p class="studio-muted">按已有内容映射产业环节。每张卡展示的是资料覆盖，不代表该环节产值、竞争力或企业完整名录。</p>
       <div class="studio-chain"><article v-for="(stage,i) in active.structure" :key="stage.key"><span class="studio-step">0{{i+1}}</span><h3>{{stage.label}}</h3><small>{{stage.coverage}} 份相关资料</small><p v-if="!stage.source_ids.length" class="studio-empty-inline">此环节尚待补充</p><button v-for="id in stage.source_ids" :key="id" class="studio-source-link" @click="openSource(id)">{{scan.sources[id]?.title}} <ArrowUpRight :size="13"/></button></article></div>
       <section class="studio-panel"><h3>已收录的份额与结构指标</h3><p class="studio-muted">保留原指标分母，各项不一定构成完整分组，不能相加为 100%。</p><div v-if="active.shares.length" class="studio-metric-grid"><article v-for="m in active.shares" :key="m.key" class="studio-metric"><small>{{m.period}} · {{m.basis}}</small><h4>{{m.metric}}</h4><strong>{{value(m)}}</strong><button @click="openSource(m.source_id)">{{m.review_status}} · 来源 ↗</button></article></div><p v-else class="studio-empty">尚无结构份额数据。建议补充行业产值分项、企业名录和产业链投入产出资料。</p></section>

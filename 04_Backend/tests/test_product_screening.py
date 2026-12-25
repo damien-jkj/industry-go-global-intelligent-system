@@ -1,0 +1,73 @@
+import json
+from pathlib import Path
+
+import pytest
+from test_auth_versions import session
+
+FIXTURE=json.loads((Path(__file__).parent/'fixtures/report_cases.json').read_text(encoding='utf8'))
+ENDPOINT='/api/compliance/screen'
+
+
+def payload(index=0, **extra):
+    return {**FIXTURE['defaults'],**FIXTURE['cases'][index]['input'],'review_mode':'explore',**extra}
+
+
+def screen(client,index=0,**extra):
+    return client.post(ENDPOINT,json=payload(index,**extra)).raise_for_status().json()
+
+
+def ids(result):
+    return {r['id'] for r in result['evidence']}
+
+
+def test_three_cases():
+    c=session('enterprise')
+    car,battery,indonesia=[screen(c,i) for i in range(3)]
+    assert 'TISI-3026-LICENCE-INDEX' in ids(car)-ids(battery)
+    assert 'CUSTOMS-ACFTA-FORME' in ids(battery)
+    assert 'BOI-EXCISE-CBU-20261120' not in ids(battery)
+    assert '整车专属' in battery['boundary']
+    assert ids(indonesia) and ids(indonesia).isdisjoint(ids(car)|ids(battery))
+    assert all(r['source_id'].startswith('ID-') for r in indonesia['matched']+indonesia['excluded'])
+    for result in (car,battery,indonesia):
+        assert result['scope']=='product_triage'
+        assert ids(result)=={r['source_id'] for r in result['matched']}
+        assert not result['product_match_verified'] and result['eligibility'] is None
+        assert result['tariff_rate'] is None and not result['model_used']
+        assert all(not r['reviewed'] for r in result['matched'])
+        assert all(r['reason'] and r['version'] for r in result['excluded'])
+
+
+def test_mode_and_manual_review():
+    c=session('admin')
+    for mode in ['standard','strict',None]:
+        result=screen(c,review_mode=mode)
+        assert not result['evidence'] and not result['excluded'] and result['checklist']
+    sid='TISI-3026-LICENCE-INDEX'
+    path='/api/sources/'+sid
+    rec=c.get(path).json()
+    c.put(path,json=dict(expected_version=1,summary=rec['summary'],reviewStatus='已人工复核')).raise_for_status()
+    result=screen(c,review_mode='standard')
+    assert ids(result)=={sid} and result['matched'][0]['version']==2
+    assert ids(screen(c,1,review_mode='strict'))==set()
+
+
+def test_business_and_calendar():
+    c=session('enterprise')
+    assert 'BOI-REFRESH-2025' in ids(screen(c,business='当地生产投资'))
+    assert 'BOI-REFRESH-2025' not in ids(screen(c))
+    for month in ['2026-10','2027-09']:
+        assert 'RD-VAT-807-2026' in ids(screen(c,import_month=month))
+    for month in ['2026-09','2027-10']:
+        assert 'RD-VAT-807-2026' not in ids(screen(c,import_month=month))
+    assert 'BOI-EV35-2023' not in ids(screen(c))
+    unknown=screen(c,import_month=None,origin_document='available')
+    assert any('补充预计' in item['reason'] for item in unknown['matched'])
+    assert unknown['eligibility'] is None
+    assert not screen(c,country='新加坡')['evidence']
+
+
+@pytest.mark.parametrize('change',[dict(import_month='2026-13'),dict(product_type='battery'),
+                                   dict(powertrain='PHEV'),dict(form='CKD'),dict(review_mode='bad')])
+def test_invalid_inputs(change):
+    assert session('enterprise').post(ENDPOINT,json=payload(**change)).status_code==422

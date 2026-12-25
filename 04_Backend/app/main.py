@@ -5,7 +5,7 @@ from .scope import Industry
 from typing import Literal
 from fastapi import FastAPI, HTTPException, Query, Depends
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from .screening import ScreeningRequest, screen_product
 from .store import read_sources,current_user
 from .routes import router
 from .update_routes import router as update_router
@@ -40,21 +40,9 @@ def source(source_id: str):
         if row['id']==source_id:return row
     raise HTTPException(404,detail={'code':'SOURCE_NOT_FOUND'})
 
-class ScreeningRequest(BaseModel):
-    country: str = Field(min_length=1,max_length=80)
-    industry: Industry
-    product: str = Field(min_length=1,max_length=200,pattern=r'.*\S.*')
-    hs: str | None = Field(default=None,pattern=r'^(?:\d{6}|\d{8}|\d{10})$')
-    origin: str = Field(default='中国',min_length=1,max_length=80)
-
 @app.post('/api/compliance/screen')
 def screen(request: ScreeningRequest,user=Depends(current_user)):
-    rows=[r for r in records() if r['country']==request.country and r['industry']==request.industry and r['kind']!='学术研究与行业调查']
-    return {'status':'needs_verification' if rows else 'no_evidence',
-            'conditions':request.model_dump(),'evidence':rows,
-            'gaps':['specific_tariff_classification','current_tariff_rate','mandatory_certification','shipment_origin_eligibility'],
-            'scope':'country_industry_reference_only','product_match_verified':False,
-            'tariff_rate':None,'eligibility':None,'model_used':False}
+    return screen_product(request,records())
 
 app.include_router(router)
 app.include_router(update_router)
