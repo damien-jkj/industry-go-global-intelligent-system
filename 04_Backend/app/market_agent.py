@@ -55,7 +55,7 @@ def reconcile(items):
                 outliers=outliers, items=items)
 
 
-def rank(matrix, preference):
+def rank(matrix, preference, *, equal=False):
     if len(matrix)<2:
         return [], []
     columns=list(zip(*matrix.values()))
@@ -67,7 +67,7 @@ def rank(matrix, preference):
         normalized.append(v)
         p=[x/sum(v) for x in v if x]
         info.append(max(0,1+sum(x*log(x) for x in p)/log(len(col))) if p else 0)
-    weights=[a*b for a,b in zip(info,preference)]
+    weights=[float(a>0) if equal else a*b for a,b in zip(info,preference)]
     if not sum(weights):
         return [], []
     weights=[x/sum(weights) for x in weights]

@@ -7,7 +7,7 @@ const labels={target_evidence:'结合目标市场资料的综合判断',comparis
 </script>
 <template>
  <section v-if="result.assessment" class="ai-judgment" aria-label="分析结论">
-  <h2>分析结论</h2><small>{{labels[result.assessment.basis]}}</small>
+  <h2>分析结论</h2><small>{{result.calls?'UN Comtrade · 本地评分与模型解读':result.assessment.basis==='trade'?'UN Comtrade · 本地计算':result.assessment.basis==='registration'?'官方注册数据 · 本地计算':labels[result.assessment.basis]}}</small>
   <p class="judgment-conclusion">{{result.assessment.conclusion}}</p>
   <h3>为什么这样判断</h3><p>{{result.assessment.rationale}}</p>
   <div v-if="result.assessment.source_ids.length" class="judgment-citations"><template v-for="id in result.assessment.source_ids" :key="id"><button v-if="interactiveSources" type="button" @click="$emit('open-source',id)">{{source(id)?.title||id}} ↗</button><a v-else :href="safeUrl(source(id)?.url)" target="_blank" rel="noopener noreferrer">{{source(id)?.title||id}} ↗</a></template></div>

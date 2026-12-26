@@ -65,4 +65,5 @@ app.include_router(academic_router)
 
 from .decision_routes import router as decision_router
 from . import statistics_agent
+from . import trade_research, notebooks, trade_agents, trade_benchmark
 app.include_router(decision_router)
