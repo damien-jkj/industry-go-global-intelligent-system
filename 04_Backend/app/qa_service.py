@@ -10,6 +10,15 @@ GROUPS=[['关税','税率','税费','进口税','tariff','duty'],['认证','技�
 QA_DEADLINE=120
 logger=logging.getLogger(__name__)
 
+def unique_fields(pairs):
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError('DUPLICATE_MODEL_FIELD')
+        obj[key] = value
+    return obj
+
+
 def model_json(messages):
     request_id=uuid.uuid4().hex[:12]
     results=queue.Queue(maxsize=1)
@@ -32,7 +41,7 @@ def model_json(messages):
                     # Do not continue malformed JSON or reuse truncated claims.
                     payload={**payload,'max_tokens':12288,'messages':messages+[{'role':'system','content':'Return a fresh COMPLETE JSON object within 2000 Chinese characters in total. Keep all required keys and exact source IDs. Combine overlapping points, retain key evidence boundaries and list unsupported dimensions in gaps. Do not output reasoning or repeat the question.'}]}
                     continue
-                output=json.loads(choice['message']['content'])
+                output=json.loads(choice['message']['content'], object_pairs_hook=unique_fields)
                 if not isinstance(output,dict):raise ValueError('MODEL_RESPONSE_INVALID')
                 results.put((True,output));return
         except Exception as exc:results.put((False,exc))

@@ -133,7 +133,8 @@ def run(client, meter, audit):
             analysis = response['analysis']
             require(analysis['shared']==['business_note'] and analysis['version']==report['version'],
                     'BAD_VERSION_OR_SHARING')
-            review = dict(sections=analysis['sections'], evidence=analysis['evidence'])
+            review = dict(sections=analysis['sections'], evidence=analysis['evidence'],
+                          normalized=analysis.get('normalized', []))
             if first:
                 require(first['metrics']==report['metrics'] and first['screening']==report['screening'],
                         'FACTS_CHANGED')

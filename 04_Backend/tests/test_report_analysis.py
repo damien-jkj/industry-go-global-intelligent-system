@@ -284,3 +284,53 @@ def test_missing_section_diagnostics_do_not_echo_private_text(model,monkeypatch)
     assert response.status_code==502 and '内部试销安排' not in response.text
     assert response.json()['detail']['missing']==['business_fit']
     assert response.json()['detail']['unexpected_count']==1
+
+
+def test_template_recovery_does_not_resend_or_infer_content(model,monkeypatch):
+    c = session('enterprise')
+    path,_ = create(c,business_note='曼谷试销')
+    fake=qa_service.model_json
+    def wrapped(messages):
+        output=fake(messages)
+        assert set(output)==set(model[-1]['output_template'])
+        assert 'negotiation' not in model[-1]['output_template']
+        output['businessFit']=output.pop('business_fit')
+        return {'output_template':output}
+    monkeypatch.setattr(qa_service,'model_json',wrapped)
+    result=c.post(path+'/analysis',json=dict(confirmed=True,include_note=True)).raise_for_status().json()
+    assert result['analysis']['normalized']==['key_format','wrapper']
+    assert result['analysis']['sections']['business_fit']['refs']==['E1']
+    assert c.get(path+'/analysis').json()==result and len(model)==1
+
+
+def test_conflicting_normalized_sections_are_rejected(model,monkeypatch):
+    c=session('enterprise')
+    path,_=create(c,business_note='曼谷试销')
+    fake=qa_service.model_json
+    def conflict(messages):
+        output=fake(messages)
+        output['businessFit']=output['business_fit']
+        return output
+    monkeypatch.setattr(qa_service,'model_json',conflict)
+    response=c.post(path+'/analysis',json=dict(confirmed=True,include_note=True))
+    assert response.status_code==502
+    assert response.json()['detail']['reason']=='DUPLICATE_SECTION'
+
+
+def test_checking_charging_conditions_is_not_coverage_evidence():
+    from app.report_analysis import review_warnings
+    note = [dict(label='企业说明', detail='拟向曼谷车队试销')]
+    assert not review_warnings('建议先核实当地车队需求、充电与售后条件，再推进试销。',note)
+    assert not review_warnings('确认采购与充电条件。',note)
+    assert review_warnings('确认采购与充电条件，曼谷充电网络充足。',note)
+    assert review_warnings('建议先确认充电条件充足。',note)
+
+
+def test_trade_and_sales_totals_cannot_establish_enterprise_costs_or_segments():
+    from app.report_analysis import review_warnings
+    imports = [dict(label='纯电动乘用车进口额',detail='年度统计')]
+    sales = [dict(label='电动乘用车销量',detail='年度统计')]
+    assert review_warnings('可估算采购与物流预算。',imports)
+    assert not review_warnings('进口额不能估算企业预算。',imports)
+    assert review_warnings('可用于评估目标车型所在细分市场的规模和竞争。',sales)
+    assert not review_warnings('不能评估细分市场规模。',sales)
