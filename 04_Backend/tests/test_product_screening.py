@@ -195,3 +195,24 @@ def test_indonesia_bev_physical_tests_are_vehicle_only():
                   screen(c,2,business='当地生产投资'), screen(c,2,import_month='2020-11'),
                   screen(c,2,review_mode='strict'),screen(c,2,review_mode='standard')]:
         assert sid not in ids(other)
+
+
+def test_thai_type_approval_is_separate_from_tisi_directory():
+    from app.policy_notes import reading_note
+    c = session('enterprise')
+    sid = 'TH-DLT-EV-TYPE-2565'
+    directory = 'TISI-3026-LICENCE-INDEX'
+    before = screen(c, import_month='2022-12')
+    assert directory in ids(before) and sid not in ids(before)
+    car = screen(c, import_month='2023-01')
+    items = {m['source_id']:m for m in car['matched']}
+    assert '一般标准' in items[directory]['note']['text']
+    assert '自用' in items[sid]['note']['text'] and 'COP' in items[sid]['note']['text']
+    assert '25 km/h' in items[sid]['note']['text']
+    assert not items[sid]['reviewed'] and car['eligibility'] is None
+    row, = [r for r in car['evidence'] if r['id'] == sid]
+    for change in [dict(version=2),dict(url='https://example.org'),dict(snapshotHash='changed')]:
+        assert reading_note({**row, **change}) is None
+    for other in [screen(c,1),screen(c,2),screen(c,review_mode='standard'),
+                  screen(c,review_mode='strict'),screen(c,product_type='parts',product='整车散件',form='CKD')]:
+        assert sid not in ids(other)

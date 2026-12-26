@@ -39,6 +39,7 @@ class ScreeningRequest(BaseModel):
 INDEX = {
     'BOI-EV35-2023': ('泰国','vehicle','一般贸易出口','整车进口减免窗口','2024-01','2025-12'),
     'BOI-EXCISE-CBU-20261120': ('泰国','vehicle','一般贸易出口','进口整车消费税调整','2027-01',None),
+    'TH-DLT-EV-TYPE-2565': ('泰国','vehicle',None,'电驱系统型式批准','2023-01',None),
     'TISI-3026-LICENCE-INDEX': ('泰国','vehicle',None,'车辆技术文件目录',None,None),
     'BOI-GUIDE-2026-EV-STANDARDS': ('泰国','vehicle','当地生产投资','整车投资项目条件',None,None),
     'BOI-REFRESH-2025': ('泰国','vehicle','当地生产投资','本地生产与登记安排',None,None),

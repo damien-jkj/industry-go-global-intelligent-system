@@ -78,6 +78,7 @@ async function check(){
   <details v-if="result.excluded.length"><summary>查看排除理由 · {{result.excluded.length}} 条</summary>
    <article v-for="r in result.excluded" :key="r.source_id">
     <a :href="r.url" target="_blank" rel="noopener noreferrer">{{r.topic}} · v{{r.version}} ↗</a>
+    <a v-if="r.note?.reference_url" :href="r.note.reference_url" target="_blank" rel="noopener noreferrer">　{{r.note.reference_title}} ↗</a>
     <p v-if="r.note">{{r.note.text}}</p>
     <p>{{r.reason}}{{r.reviewed?'':'（原文待复核）'}}</p>
    </article>

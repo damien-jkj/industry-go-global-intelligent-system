@@ -49,3 +49,13 @@ def test_id_bev_note_preserved_in_report():
     item, = [m for m in report['screening']['matched'] if m['source_id']=='ID-PM87-BEV']
     assert 'PM 87/2020' in item['note']['locator'] and '电池性能' in item['note']['text']
     assert report['screening']['tariff_rate'] is None
+
+
+def test_thai_report_approval_evidence():
+    c = session('enterprise')
+    report = c.post('/api/reports',json={**base,'review_mode':'explore',
+                                         'import_month':'2027-01'}).raise_for_status().json()
+    item, = [m for m in report['screening']['matched'] if m['source_id']=='TH-DLT-EV-TYPE-2565']
+    assert item['note']['reference_url']=='https://legal.dlt.go.th/gen2/article/701'
+    assert 'UN R100' in item['note']['text'] and '生产一致性' in item['reason']
+    assert report['screening']['eligibility'] is None

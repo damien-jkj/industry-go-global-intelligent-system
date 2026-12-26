@@ -33,7 +33,29 @@ NOTES = {
 }
 
 
+# Keep the fixed explanations tied to the exact source cited by each report.
+TH_EV_SOURCES = {
+    'TH-DLT-EV-TYPE-2565': 'https://legal.dlt.go.th/repository/attachments/805_662.pdf',
+    'TISI-3026-LICENCE-INDEX': 'https://appdb.tisi.go.th/tis_devs/p12/pr.php',
+}
+
+
 def reading_note(row):
+    if row['id'] in TH_EV_SOURCES:
+        if (row.get('url') != TH_EV_SOURCES[row['id']] or row.get('version') != 1
+                or row.get('snapshotHash') or row.get('reviewStatus') != '待人工复核'):
+            return None
+        if row['id'] == 'TISI-3026-LICENCE-INDEX':
+            return dict(locator='TISI 许可检验目录 · TIS 3026-2563',
+                        reference_url='https://a.tisi.go.th/t/?n=3026-2563', reference_title='TISI 标准详情',
+                        text='TISI 将 3026-2563 列为一般标准，2020 年 5 月 29 日开始使用。标准日期与陆路运输厅型式批准的施行日期不同。',
+                        action='按车型核对电驱与储能系统技术文件，不能仅凭目录判定免办或已获批准。',
+                        checked_on='2026-12-26')
+        if all(row.get(k) for k in ('location','summary','impact','scope')):
+            return dict(locator=row['location'], text='2023 年 1 月 1 日起施行。' + row['summary'] + row['scope'],
+                        reference_url='https://legal.dlt.go.th/gen2/article/701', reference_title='DLT 法规库',
+                        action=row['impact'], checked_on='2026-12-26')
+        return None
     if row['id'] in {'ID-DJBC-NIB', 'ID-DJBC-CIF', 'ID-DJBC-PIB', 'ID-PM23-TYPE', 'ID-PM87-BEV'}:
         if (row.get('version') == 1 and not row.get('snapshotHash')
                 and row.get('reviewStatus') == '待人工复核'

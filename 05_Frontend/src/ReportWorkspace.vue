@@ -131,6 +131,7 @@ function printReport(){window.print()}
      <p>{{g.note?.text||screen.evidence.find(r=>r.id===g.source_id)?.summary}}</p>
      <p>{{g.reason}}</p>
      <a :href="g.url" target="_blank" rel="noopener">{{g.note?.locator||g.source_id}} · v{{g.version}} ↗</a>
+    <a v-if="g.note?.reference_url" :href="g.note.reference_url" target="_blank" rel="noopener noreferrer">　{{g.note.reference_title}} ↗</a>
     </div>
     <p v-if="!screen.matched.length" class="hint">当前范围内没有匹配的商品政策，不能推定免税或免许可。</p>
     <div v-if="screen.excluded.length"><h3>未纳入的资料</h3><p v-for="r in screen.excluded" :key="r.source_id"><a :href="r.url" target="_blank" rel="noopener">{{r.topic}}</a>　{{r.reason}}</p></div>
