@@ -2,6 +2,14 @@
 
 使用包含 `04_Backend/scripts/team_demo.py` 的源码包或分支。安装 Python 3.12 与 Node.js 24（含 npm），在仓库根目录打开终端。此入口将前后端放在同一个本机端口，用临时 SQLite 载入资料和年度快照，无须配置 MySQL。正式部署和 MySQL 验收仍按[项目说明](../README.md)执行。
 
+## 从压缩包开始
+
+若解压时出现 `Illegal byte sequence` 或中文文件名乱码，请在压缩包所在目录用 Python 解压到新文件夹。以下命令使用本轮交付包文件名。已通过 Git 获取代码的组员直接进入仓库根目录。
+
+- macOS / Linux 运行 `python3.12 -m zipfile -e yuanhang-demo-1492ec6.zip demo`。
+- Windows PowerShell 运行 `py -3.12 -m zipfile -e yuanhang-demo-1492ec6.zip demo`。
+- 运行 `cd demo/yuanhang`，确认能看到 `04_Backend` 和 `05_Frontend` 后，执行对应平台的首次运行命令。只想先看报告时，去掉最后一行的 `--ai`，无需提供个人密钥。
+
 ## Windows PowerShell 首次运行
 
 ```powershell
