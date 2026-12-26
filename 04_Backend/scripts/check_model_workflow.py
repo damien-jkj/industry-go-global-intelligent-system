@@ -92,7 +92,7 @@ def run(client, meter, audit):
             detail = res.json().get('detail')
             code = detail.get('code') if isinstance(detail,dict) else None
             if code=='MODEL_EVIDENCE_INVALID':
-                audit['validation'] = {k:detail.get(k) for k in ('reason','section')}
+                audit['validation'] = {k:detail.get(k) for k in ('reason','section','missing','unexpected_count')}
             raise RuntimeError(code or 'API_'+str(res.status_code))
         return res.json()
 

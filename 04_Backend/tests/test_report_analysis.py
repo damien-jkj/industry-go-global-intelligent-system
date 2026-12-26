@@ -208,3 +208,79 @@ def test_cross_topic_claim_is_flagged_without_fabricating_citations(model,monkey
     assert '充电设施、消费税' in item['warnings'][0]
     assert c.get(path+'/analysis').json()['analysis']==result
     assert 'warnings' not in result['sections']['action']
+
+
+def test_enterprise_conditions_are_not_market_sources(model):
+    c = session('enterprise')
+    path,_ = create(c,review_mode='explore',import_month='2027-01',business_note='没有售后渠道',
+                    buyer_ceiling=1234567, seller_floor=1600000, price_basis='到店')
+    result = c.post(path+'/analysis',json=dict(confirmed=True,include_note=True,
+                   include_prices=True)).raise_for_status().json()['analysis']
+    assert result['sections']['business_fit']['refs']==['E1']
+    assert result['sections']['negotiation']['refs']==['E2']
+    for key in ('E1','E2'):
+        assert result['evidence'][key]['kind']=='enterprise' and not result['evidence'][key]['refs']
+    assert '没有售后渠道' not in str(result) and '1234567' not in str(result)
+    assert all(k.startswith('M') for k in model[0]['sections']['market'])
+    assert all(k.startswith('P') for k in model[0]['sections']['policy'])
+
+
+def test_private_inputs_alone_never_unlock_interpretation(model):
+    c = session('enterprise')
+    path,_ = create(c,review_mode='strict',business_note='暂无售后网点',buyer_ceiling=500000)
+    assert c.post(path+'/analysis',json=dict(confirmed=True,include_note=True,
+                  include_prices=True)).json()['detail']['code']=='NO_REPORT_EVIDENCE'
+    assert not model
+
+
+def test_market_cannot_be_cited_for_business_note(model,monkeypatch):
+    c = session('enterprise')
+    path,_ = create(c,business_note='暂无售后网点')
+    fake=qa_service.model_json
+    def wrong(messages):
+        output=fake(messages)
+        output['business_fit']['refs']=['M1']
+        return output
+    monkeypatch.setattr(qa_service,'model_json',wrong)
+    res=c.post(path+'/analysis',json={'confirmed':True,'include_note':True})
+    assert res.json()['detail']['reason']=='SOURCE_SCOPE'
+
+
+def test_authorized_enterprise_and_public_basis_are_separate(model,monkeypatch):
+    c = session('enterprise')
+    path,_ = create(c,review_mode='explore',import_month='2027-01',business_note='曼谷试销')
+    fake = qa_service.model_json
+    def submit():
+        return c.post(path+'/analysis',json=dict(confirmed=True,include_note=True))
+    for key in ('E1','P999', ['M1']):
+        def bad(messages):
+            response = fake(messages)
+            response['business_fit']['support'] = key
+            return response
+        monkeypatch.setattr(qa_service,'model_json',bad)
+        assert submit().json()['detail']['reason']=='SUPPORT_SCOPE'
+    def wrapped(messages):
+        assert 'negotiation' not in messages[0]['content']
+        response = fake(messages)
+        response['business_fit'].update(text='先核验消费税条件，再安排试销。',support='P1')
+        return {'sections':response}
+    monkeypatch.setattr(qa_service,'model_json',wrapped)
+    data = submit().raise_for_status().json()['analysis']
+    assert data['sections']['business_fit']['refs']==['E1','P1']
+    assert 'warnings' not in data['sections']['business_fit']
+    assert data['evidence']['P1']['refs'][0]['version']
+
+
+def test_missing_section_diagnostics_do_not_echo_private_text(model,monkeypatch):
+    c = session('enterprise')
+    path,_ = create(c,business_note='内部试销安排')
+    fake=qa_service.model_json
+    def missing(messages):
+        output = fake(messages)
+        output['内部试销安排']=output.pop('business_fit')
+        return {'sections':output}
+    monkeypatch.setattr(qa_service,'model_json',missing)
+    response = c.post(path+'/analysis',json=dict(confirmed=True,include_note=True))
+    assert response.status_code==502 and '内部试销安排' not in response.text
+    assert response.json()['detail']['missing']==['business_fit']
+    assert response.json()['detail']['unexpected_count']==1

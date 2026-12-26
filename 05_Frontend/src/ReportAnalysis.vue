@@ -56,10 +56,21 @@ onUnmounted(()=>{closed=true;clearTimeout(timer)})
      <strong>引用需复核</strong>
      <p v-for="warning in item.warnings" :key="warning">{{warning}}</p>
     </div>
+    <template v-for="id in item.refs" :key="'basis-'+id">
+     <p v-if="analysis.evidence[id].kind==='market'" class="basis">
+      {{analysis.evidence[id].label}}　<strong>{{analysis.evidence[id].detail}}</strong>
+     </p>
+     <p v-else-if="analysis.evidence[id].kind==='policy'" class="basis">
+      待核查政策 · {{analysis.evidence[id].label}}
+     </p>
+     <p v-else-if="analysis.evidence[id].kind==='enterprise'" class="basis">
+      根据{{analysis.evidence[id].label}} · 企业自述
+     </p>
+    </template>
     <p>{{item.text}}</p>
-    <details v-for="id in item.refs" :key="id">
+    <details v-for="id in item.refs.filter(k=>analysis.evidence[k].kind!=='enterprise')" :key="id">
      <summary>查看依据 · {{analysis.evidence[id].label}}</summary>
-     <p>{{analysis.evidence[id].detail}}</p>
+     <p v-if="analysis.evidence[id].kind!=='market'">{{analysis.evidence[id].detail}}</p>
      <div v-for="s in analysis.evidence[id].refs" :key="s.id">
       <a v-if="/^https?:\/\//i.test(s.url)" :href="s.url" target="_blank" rel="noopener noreferrer">{{s.title||s.id}} ↗</a>
       <span v-else>{{s.title||s.id}}</span> · v{{s.version}} · {{s.reviewStatus}}
@@ -91,6 +102,7 @@ onUnmounted(()=>{closed=true;clearTimeout(timer)})
 .heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
 .muted,details{font-size:14px;color:#425f70}
 .review{background:#fff4df;color:#754312;border-left:3px solid #b4771d;padding:8px 12px;margin:8px 0;font-size:14px}
+.interpret .basis{font-size:14px;color:#265e69;margin:6px 0}
 .finding{border-top:1px solid #dce7ed;padding:12px 0;break-inside:avoid}
 .interpret p{margin:6px 0}
 summary{color:#076a69;cursor:pointer;padding:5px 0}

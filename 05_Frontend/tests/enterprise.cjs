@@ -122,8 +122,8 @@ async function verify(browser) {
     paidRequests++
     assert.deepEqual(route.request().postDataJSON(),{confirmed:true,include_note:true,include_prices:false})
     return route.fulfill({json:{state:'ready',analysis:{version:2,shared:['business_note'],
-      model:'offline-mock',created:first.created,sections:{summary:{text:'优先核实渠道库存。',refs:['M1']},business_fit:{text:'先在曼谷核实试销渠道。',refs:['M1']}},
-      evidence:{M1:{label:'市场指标',detail:'模拟依据',refs:[Object.values(first.sources)[0]]}}}}})
+      model:'offline-mock',created:first.created,sections:{summary:{text:'优先核实渠道库存。',refs:['M1']},business_fit:{text:'先在曼谷核实试销渠道。',refs:['E1','P1']}},
+      evidence:{P1:{kind:'policy',label:'消费税调整',detail:'模拟政策摘要',refs:[first.screening.evidence[0]]},E1:{kind:'enterprise',label:'本版企业说明',refs:[]},M1:{kind:'market',label:'市场指标',detail:'模拟依据',refs:[Object.values(first.sources)[0]]}}}}})
   })
   const next = await generate()
   const diff = w.getByRole('region',{name:'本版变化'})
@@ -140,6 +140,11 @@ async function verify(browser) {
   await ai.getByText('先在曼谷核实试销渠道。').waitFor()
   await ai.getByText('查看依据 · 市场指标').first().click()
   await ai.getByText('模拟依据').first().waitFor()
+  await ai.getByText(/根据本版企业说明/).waitFor()
+  assert.equal(await ai.locator('details').count(),2)
+  await ai.getByText('查看依据 · 消费税调整').click()
+  await ai.getByText('模拟政策摘要').waitFor()
+  console.log('PASS separate enterprise condition and explicit public policy evidence')
   assert.equal(paidRequests,1)
   console.log('PASS simulated AI consent, note opt-in, quoted prices withheld, evidence visible')
   assert(!JSON.stringify(next).includes('61234.56'))
