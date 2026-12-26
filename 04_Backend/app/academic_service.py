@@ -122,6 +122,8 @@ def request_page(provider,query,params,page):
                     if len(raw)>8_000_000:raise AcademicError('RESPONSE_TOO_LARGE')
                 data=json.loads(raw)
     except AcademicError:raise
+    except httpx.HTTPStatusError as exc:
+        raise AcademicError(f'{provider.upper()}_HTTP_{exc.response.status_code}') from None
     except Exception as exc:raise AcademicError(provider.upper()+'_REQUEST_FAILED_'+type(exc).__name__) from None
     items=data.get('message',{}).get('items') if provider=='crossref' else data.get('results')
     if not isinstance(items,list):raise AcademicError('INVALID_PROVIDER_RESPONSE')

@@ -34,3 +34,18 @@ cd ../04_Backend
 - 管理员可在资料更新中心查看官方栏目及原文读取记录。未运行时不得把空记录显示成采集成功。资料审核内补入本地资料包应跳过已有记录。
 - 统计规则只放行通过检查的四类年度指标，不确认法规或商品准入。关闭模型时不验证回答质量。分析报告仍为固定示例，不能用来证明动态报告已交付。
 - 本地验收目录、外部网页快照、测试库、个人看板及密钥不随仓库分发。提交版本以 `git rev-parse HEAD` 为准。
+
+## E6 持续采集验证
+
+在 04_Backend 中使用项目虚拟环境。下面的隔离检查不会启用日常数据库的采集计划。
+
+```sh
+python scripts/check_scheduler.py
+python -m pytest -q tests/test_scheduler_cycle.py tests/test_round1_academic.py tests/test_academic.py tests/test_updates.py tests/test_watch_settings.py tests/test_round1_official.py
+```
+
+第一条命令启动仅使用本地套接字的临时 MySQL，主动将两个任务设为到期三次。用模拟网页和 HTTP 响应检验原文基线、变更、未变、学术索引 429 后恢复、去重和租约释放。每轮立即再轮询，应为空。它不代表连续运行三天，也不证明第三方服务已恢复。调度进程遇到 SQLAlchemy 轮询故障会等待下一轮；单次运行遇到读取失败或任务失败会返回非零退出码。
+
+联网抽样可单独运行 `python scripts/probe_academic.py`，或用 `--provider datacite` 指定平台。每个平台在独立临时 SQLite 中查询泰国电动车消费需求，取 2025–2026 年首页，使用匿名访问，禁用模型。新增数仅表示该平台对本次种子库新增的待审候选，不能跨平台直接相加为唯一论文数。HTTP 429 后等下个计划周期，避免密集重试。HTTP 503 表示当次不可用，不能记为零命中。
+
+定期任务仅覆盖已启用的资料原文、可自动访问的官方栏目及学术平台。年度统计同步、充电及进口快照入库和品牌价格复查需单独执行，参见 [统计数据说明](data/STATISTICS.md)。调度器进程在运行并不表示有已启用计划。
