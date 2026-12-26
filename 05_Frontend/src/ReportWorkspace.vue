@@ -1,4 +1,5 @@
 <script setup>
+import TariffHistory from './TariffHistory.vue'
 import {computed,ref,onMounted,nextTick} from 'vue'
 import {api,backendMode} from './api'
 import {countryNames} from './countries'
@@ -121,6 +122,7 @@ function printReport(){window.print()}
     <RetailReferences v-if="screen.retail_references.length" :pages="screen.retail_references"/>
     <h2>02　商品准入与政策</h2>
     <p>{{screen.boundary}} 本次初筛未确定商品税率或优惠资格。</p>
+  <TariffHistory v-if="screen.tariff_history" :entry="screen.tariff_history"/>
     <div v-for="g in screen.process_guides" :key="g.source_id" class="entry">
      <strong>{{g.topic}} · 办理参考，未经人工复核</strong>
      <p>{{g.note.text}} {{g.note.action}}</p>

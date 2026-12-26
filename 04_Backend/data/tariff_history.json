@@ -1,0 +1,17 @@
+{
+  "泰国": {
+    "since": "2022-01",
+    "ordinary": {"percent": 80, "title": "泰国财政部第 12 条减税公告，附表第 391 页", "url": "https://thaitr.dft.go.th/storage/measure_info/385E5JkByOlpebXTRI7Sl238lJJI7ZIVlLRahzee.pdf#page=456"},
+    "acfta": {"percent": 0, "title": "泰国财政部 ACFTA 公告，附表第 339 页", "url": "https://www.customs.go.th/data_files/70b31bc6bcfb5f69586d724cba929620.pdf#page=342", "archived": true},
+    "interpretation": "原公告对这两项列有协定免税待遇。先核对具体车型的税目、协定原产规则和 Form E 等证明，再查申报日待遇。未确认前不要按免税报价。",
+    "change_notice": "协定原链接目前无法直接下载，依据泰国海关收录的 2021 年 12 月 30 日公告文本整理。"
+  },
+  "印度尼西亚": {
+    "since": "2022-04",
+    "ordinary": {"percent": 50, "title": "印尼财政部 PMK 26/2022，第 617 页", "url": "https://jdih.kemenkeu.go.id/api/download/04d90736-33d5-4b72-92a3-0d2b7c6bb8bd/26~PMK.010~2022Per.pdf#page=617"},
+    "acfta": {"percent": 50, "title": "印尼财政部 PMK 46/2022，第 395 页", "url": "https://jdih.kemenkeu.go.id/api/download/ebf77dc1-1293-4f63-9add-8051813844bf/46~PMK.010~2022Per.pdf#page=395"},
+    "interpretation": "两份原表的列示税率相同，不能据此预期协定能节省关税。PMK 46/2022 第 2 条规定，普通税率较低时适用较低的普通税率。",
+    "change_notice": "普通税表已有后续修订，需核对申报日版本及项目优惠条件。",
+    "revision_url": "https://jdih.kemenkeu.go.id/dok/pmk-68-tahun-2026/overview"
+  }
+}

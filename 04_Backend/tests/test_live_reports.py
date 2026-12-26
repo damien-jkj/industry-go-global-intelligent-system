@@ -59,3 +59,19 @@ def test_thai_report_approval_evidence():
     assert item['note']['reference_url']=='https://legal.dlt.go.th/gen2/article/701'
     assert 'UN R100' in item['note']['text'] and '生产一致性' in item['reason']
     assert report['screening']['eligibility'] is None
+
+
+def test_historical_schedules_in_report_snapshot(monkeypatch):
+    from app.tariff_history import TABLES
+    c = session('enterprise')
+    post = lambda **kw: c.post('/api/reports',json={**base,'review_mode':'explore',**kw}).raise_for_status().json()
+    th = post()
+    assert th['screening']['tariff_history']['acfta']['percent']==0
+    assert th['screening']['tariff_rate'] is None
+    idn = post(country='印度尼西亚',currency='IDR')
+    assert idn['screening']['tariff_history']['acfta']['percent']==50
+    assert 'customs.go.th' not in str(idn)
+    assert post(product_type='battery')['screening']['tariff_history'] is None
+    monkeypatch.delitem(TABLES,'泰国')
+    assert post()['screening']['tariff_history'] is None
+    assert c.get('/api/reports/'+th['series']+'/1').json()==th

@@ -216,3 +216,24 @@ def test_thai_type_approval_is_separate_from_tisi_directory():
     for other in [screen(c,1),screen(c,2),screen(c,review_mode='standard'),
                   screen(c,review_mode='strict'),screen(c,product_type='parts',product='整车散件',form='CKD')]:
         assert sid not in ids(other)
+
+
+def test_historical_tariffs_never_set_actual_rate():
+    c = session('enterprise')
+    for i, month, rates in [(0,'2022-01',(80,0)),(2,'2022-04',(50,50))]:
+        result = screen(c,i,import_month=month,origin_document='available')
+        history = result['tariff_history']
+        assert (history['ordinary']['percent'],history['acfta']['percent']) == rates
+        assert [r['code'] for r in history['codes']] == ['8703.80.97','8703.80.98']
+        assert not history['reviewed'] and '已有证明' in history['origin_hint']
+        assert result['tariff_rate'] is result['eligibility'] is None
+    only = screen(c,hs='87038098',origin_document='unavailable')['tariff_history']
+    assert len(only['codes']) == 1 and '厢式客车' in only['codes'][0]['description']
+    assert '不计' in only['origin_hint']
+    for extra in [dict(hs='87038099'),dict(hs='8703809801'),dict(origin='日本'),
+                  dict(dispatch_country='日本'),dict(manufacture_country='日本'),
+                  dict(import_month='2021-12'),dict(review_mode='strict'),
+                  dict(review_mode='standard'),dict(business='当地生产投资')]:
+        assert screen(c,**extra)['tariff_history'] is None
+    assert screen(c,1)['tariff_history'] is None
+    assert screen(c,2,import_month='2022-03')['tariff_history'] is None

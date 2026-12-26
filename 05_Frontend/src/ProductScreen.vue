@@ -1,4 +1,5 @@
 <script setup>
+import TariffHistory from './TariffHistory.vue'
 import RetailReferences from './RetailReferences.vue'
 import {computed,ref,watch,onBeforeUnmount} from 'vue'
 import {screenCompliance} from './api'
@@ -51,6 +52,7 @@ async function check(){
   <h3>{{result.profile}} · 核查重点</h3>
   <p class="boundary">{{result.boundary}}</p>
   <dl><template v-for="item in result.checklist" :key="item.title"><dt>{{item.title}}</dt><dd>{{item.action}}</dd></template></dl>
+  <TariffHistory v-if="result.tariff_history" :entry="result.tariff_history"/>
   <template v-if="result.process_guides?.length">
    <h3>办理参考 · {{result.process_guides.length}} 条</h3>
    <p class="scope">已比对收录版本，未经人工复核。仅用于准备材料，实际税率和准入资格需另行核实。</p>
