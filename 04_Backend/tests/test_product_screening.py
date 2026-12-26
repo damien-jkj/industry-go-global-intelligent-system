@@ -237,3 +237,27 @@ def test_historical_tariffs_never_set_actual_rate():
         assert screen(c,**extra)['tariff_history'] is None
     assert screen(c,1)['tariff_history'] is None
     assert screen(c,2,import_month='2022-03')['tariff_history'] is None
+
+
+@pytest.mark.parametrize('month,matched,phrase', [
+    ('2024-01',False,'早于'),('2024-02',True,'2 月 15 日'),
+    ('2025-12',True,'批准函'),('2026-01',False,'已过项目优惠期'),
+    (None,True,'未定'),
+])
+def test_indonesian_investment_not_origin_relief(month,matched,phrase):
+    c = session('enterprise')
+    result = screen(c,2,import_month=month,origin_document='available')
+    assert ('ID-EV-PMK10-2024' in ids(result)) == matched
+    info = result['tariff_history']
+    assert phrase in info['project_window'] and len(info['revisions'])==4
+    assert info['acfta']['percent']==50
+    assert result['eligibility'] is result['tariff_rate'] is None
+
+
+def test_origin_checklist_follows_documents_and_country():
+    c = session('enterprise')
+    for state,phrase in [('unknown','比较'),('available','覆盖本批'),('unavailable','补交')]:
+        table = screen(c,origin_document=state)['tariff_history']
+        assert table['project_window'] is None and 'revisions' not in table
+        assert [r['role'] for r in table['origin_checks']]==['车厂','物流方','进口方']
+        assert phrase in table['origin_checks'][-1]['action']

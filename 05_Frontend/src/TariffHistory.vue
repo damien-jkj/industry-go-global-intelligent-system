@@ -15,9 +15,16 @@ defineProps({entry:{type:Object,required:true}})
    </table>
   </div>
   <p>{{entry.interpretation}}</p>
+  <p v-if="entry.project_window" class="window"><b>投资项目优惠</b>　{{entry.project_window}}</p>
   <p><b>本批材料</b>　{{entry.origin_hint}}</p>
+  <details v-if="entry.origin_checks?.length">
+   <summary>核对协定原产资格 · 向谁索取哪些材料？</summary>
+   <p v-for="row in entry.origin_checks" :key="row.role"><b>{{row.role}}</b>　{{row.action}}</p>
+   <a :href="entry.origin_source" target="_blank" rel="noopener">东盟秘书处 · 原产地规则第 4、5、8、14 条 ↗</a>
+  </details>
   <p class="note">{{entry.change_notice}} <a v-if="entry.revision_url" :href="entry.revision_url" target="_blank" rel="noopener">查看修订记录 ↗</a></p>
   <div class="sources">
+   <a v-for="source in entry.revisions" :key="source.url" :href="source.url" target="_blank" rel="noopener">{{source.title}} ↗</a>
    <a :href="entry.ordinary.url" target="_blank" rel="noopener">{{entry.ordinary.title}} ↗</a>
    <span v-if="entry.acfta.archived">{{entry.acfta.title}}（存档）</span>
    <a v-else :href="entry.acfta.url" target="_blank" rel="noopener">{{entry.acfta.title}} ↗</a>
@@ -28,6 +35,8 @@ defineProps({entry:{type:Object,required:true}})
 .tariff-history{margin:18px 0;padding:16px;border:1px solid #cbdde4;border-radius:12px;background:#fff;break-inside:avoid}
 .tariff-history h3{font-size:17px;margin:0 0 8px}
 .tariff-history p{line-height:1.65;margin:8px 0}
+.tariff-history summary{cursor:pointer;color:#126080;font-weight:600}
+.tariff-history details,.window{padding:10px 12px;background:#f1f6f8;border-radius:6px;font-size:14px}
 .table-wrap{overflow:auto}
 .tariff-history table{width:100%;min-width:510px;border-collapse:collapse;font-size:14px}
 .tariff-history th,.tariff-history td{padding:10px;border:1px solid #cbdde4;text-align:left}
