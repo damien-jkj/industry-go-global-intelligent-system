@@ -35,6 +35,11 @@ def main():
             if args.report_snapshots:
                 from sync_report_snapshots import sync
                 print('Report snapshots', sync(True), flush=True)
+            # Only disposable previews advertise this marker to browser acceptance tests.
+            @app.get('/api/preview/enterprise-test')
+            def acceptance_preview():
+                return {'isolated': True, 'snapshots': args.report_snapshots, 'model': False}
+
             app.mount('/', StaticFiles(directory=dist, html=True))
             uvicorn.run(app, host='127.0.0.1', port=args.port)
         finally:

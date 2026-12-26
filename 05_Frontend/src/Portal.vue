@@ -1,6 +1,7 @@
 <script setup>
 import {countryNames} from './countries'
 import {ref,computed} from 'vue'
+import {endSession} from './api'
 import EvidenceQA from './EvidenceQA.vue'
 import {House, ChartNoAxesCombined, MessagesSquare, FileText, NotebookPen, ClipboardCheck, Database, Users, LogOut} from 'lucide-vue-next'
 import SourceReview from './SourceReview.vue'
@@ -28,7 +29,7 @@ function navigate(value){
 }
 const target=ref('泰国'),product=ref(''),focus=ref('市场准入与产品认证'),report=ref(null),reviewed=ref(false)
 async function login(){if(backendMode){try{const {data}=await api.post('/auth/login',{account:account.value.trim(),password:password.value});setToken(data.token);user.value=data.user;password.value='';error.value=''}catch{error.value='登录失败，请检查账号密码及后端连接'}return;}const found=accounts.find(a=>a.account===account.value.trim()&&a.password===password.value);if(!found){error.value='账号或密码不正确，请使用下方演示账号。';return}user.value={role:found.role,name:found.name,account:found.account};password.value='';error.value=''}
-function logout(){reportContext.value={};if(backendMode)api.post('/auth/logout').catch(()=>{}).finally(()=>setToken(''));user.value=null;account.value='';password.value='';tab.value='业务工作台';report.value=null;reviewed.value=false}
+function logout(){reportContext.value={};if(backendMode)endSession().catch(()=>{});user.value=null;account.value='';password.value='';tab.value='业务工作台';report.value=null;reviewed.value=false}
 function generate(){if(!product.value.trim())return;report.value={country:target.value,product:product.value.trim(),focus:focus.value,date:new Date().toLocaleString('zh-CN')}}
 function download(){const r=report.value;const text=`出海研判草稿（演示模板，非 AI 生成）\n目标市场：${r.country}\n产品：${r.product}\n关注方向：${r.focus}\n生成时间：${r.date}\n\n市场机会：待补充经核验的市场规模、需求和竞争数据。\n合规风险：核验 HS 归类、进口资质、税收、产品认证与标签规则。\n行动建议：收集官方条文，核对生效日期，由业务人员复核后再决策。\n政策来源：尚未接入，所有事项均待核验。`;const url=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='market-research-demo.txt';a.click();URL.revokeObjectURL(url)}
 </script>

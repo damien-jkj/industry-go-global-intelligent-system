@@ -10,7 +10,7 @@ const products={vehicle:'全新纯电乘用整车',battery:'单独出口的锂�
 const request=computed(()=>({
  country:props.country,industry:props.scan.industry,review_mode:props.scan.review_mode,
  product:products[props.form.type],product_type:props.form.type,business:props.form.business,
- import_month:props.form.month||null,dispatch_country:'中国',
+ import_month:props.form.business==='一般贸易出口'?props.form.month||null:null,dispatch_country:'中国',
  origin_document:props.form.business==='一般贸易出口'?props.form.document:'unknown'
 }))
 let sequence=0
@@ -39,7 +39,7 @@ async function check(){
     <option v-for="(name,key) in products" :key="key" :value="key">{{name}}</option>
   </select></label>
   <label>业务方式<select :value="form.business" @change="emit('edit',{business:$event.target.value,document:'unknown'})"><option>一般贸易出口</option><option>当地生产投资</option></select></label>
-  <label>预计进口月份（选填）<input type="month" min="2000-01" max="2099-12" :value="form.month" @input="emit('edit',{month:$event.target.value})"></label>
+  <label v-if="form.business==='一般贸易出口'">预计进口月份（选填）<input type="month" min="2000-01" max="2099-12" :value="form.month" @input="emit('edit',{month:$event.target.value})"></label>
   <label v-if="form.business==='一般贸易出口'">产地文件<select :value="form.document" @change="emit('edit',{document:$event.target.value})">
     <option value="unknown">暂不清楚</option><option value="available">已取得</option><option value="unavailable">暂未取得</option>
   </select></label>

@@ -15,7 +15,8 @@ function openReport(){
  if(!scan.value||changed.value||busy.value)return
  const f=productForm.value
  emit('report',{country:activeCountry.value,market_year:reportYear.value,review_mode:scan.value.review_mode,
-   product_type:f.type,business:f.business,import_month:f.month,origin_document:f.document})
+   product_type:f.type,business:f.business,business_note:scan.value.focus||'',
+   import_month:f.business==='一般贸易出口'?f.month:'',origin_document:f.document})
 }
 const draft=reactive({countries:[...featured],industry:'新能源汽车',review_mode:'standard',focus:''})
 const scan=ref(null),busy=ref(false),error=ref(''),tab=ref('visual'),activeCountry=ref('泰国'),source=ref(null),done=ref([]),basis=ref('all'),trendKey=ref('')
