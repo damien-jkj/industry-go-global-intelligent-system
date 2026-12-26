@@ -1,4 +1,5 @@
 <script setup>
+import ReportAnalysis from './ReportAnalysis.vue'
 import TariffHistory from './TariffHistory.vue'
 import {computed,ref,onMounted,nextTick} from 'vue'
 import {api,backendMode} from './api'
@@ -118,6 +119,7 @@ function printReport(){window.print()}
      <p v-if="importing">{{report.pricing.advice}}</p>
      <a v-if="latest" href="#supplement" class="tools">补充业务信息，生成新版 ↓</a>
     </div>
+    <ReportAnalysis :key="key(report)" :report="report"/>
     <h2>01　市场规模与变化</h2>
     <table><thead><tr><th>年度指标</th><th>数值</th><th>依据</th></tr></thead>
      <tbody><tr v-for="m in [...report.metrics,report.previous_sales]" :key="m.name+m.year">
@@ -156,7 +158,7 @@ function printReport(){window.print()}
     <p v-for="(r,id,i) in report.sources" :key="id" :id="'src-'+id" class="source">
      <a :href="r.url" target="_blank" rel="noopener">[{{i+1}}] {{r.title||id}} ↗</a> · {{r.publisher}} · v{{r.version}} · {{reviewLabel(r)}}
     </p>
-    <p class="hint">本版按资料库和筛查规则生成，未调用大模型。报价与企业说明均来自填写人。</p>
+    <p class="hint">基础报告按资料库和筛查规则生成。AI 解读单独保存和导出。报价与企业说明均来自填写人。</p>
    </article>
    <div v-if="latest" id="supplement" class="paper tools">
     <h2>{{report?'补充业务信息':'业务信息（选填）'}}</h2>

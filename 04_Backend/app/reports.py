@@ -13,6 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from .admission import Mode, admit
 from .decision_service import build_scan
 from .report_evidence import evidence_context
+from .report_analysis import interpret
 from .database import engine, metadata
 from .market_agent import FIELDS, research
 from .markets import Country
@@ -175,3 +176,22 @@ def generate(q: Request, user=Depends(current_user)):
     except IntegrityError:
         raise HTTPException(409,'VERSION_CONFLICT') from None
     return report
+
+
+class InterpretationRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True)
+    confirmed: bool = Field()
+    include_note: bool = False
+    include_prices: bool = False
+
+
+@router.get('/{series}/{version}/analysis')
+def saved_analysis(series: str, version: int, user=Depends(current_user)):
+    return interpret(user['account'], load(user['account'], series, version))
+
+
+@router.post('/{series}/{version}/analysis')
+def generate_analysis(series: str, version: int, options: InterpretationRequest, user=Depends(current_user)):
+    if not options.confirmed:
+        raise HTTPException(422, detail={'code':'CONFIRMATION_REQUIRED'})
+    return interpret(user['account'], load(user['account'], series, version), options)

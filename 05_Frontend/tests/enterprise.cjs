@@ -114,7 +114,29 @@ async function verify(browser) {
   await w.getByLabel(/买方上限/).fill('490000')
   await w.getByLabel(/我方底价/).fill('510000')
   await w.getByLabel(/共同交付地点/).fill('曼谷到店，每辆含运费')
+  await w.getByText(/当前未启用模型/).waitFor()
+  const analysisPath = origin+'/api/reports/'+first.series+'/2/analysis'
+  let paidRequests=0
+  await page.route(analysisPath, async route=>{
+    if(route.request().method()==='GET')return route.fulfill({json:{state:'available',model:'offline-mock'}})
+    paidRequests++
+    assert.deepEqual(route.request().postDataJSON(),{confirmed:true,include_note:true,include_prices:false})
+    return route.fulfill({json:{state:'ready',analysis:{version:2,shared:['business_note'],
+      model:'offline-mock',created:first.created,sections:{summary:{text:'优先核实渠道库存。',refs:['M1']}},
+      evidence:{M1:{label:'市场指标',detail:'模拟依据',refs:[Object.values(first.sources)[0]]}}}}})
+  })
   const next = await generate()
+  const ai = w.getByRole('region',{name:'AI 解读'})
+  await ai.getByText(/查看发送范围/).click()
+  assert.equal(await ai.locator('input:checked').count(),0)
+  assert.equal(paidRequests,0)
+  await ai.getByLabel('同时发送本版企业说明').check()
+  await ai.getByRole('button',{name:'确认发送并生成 AI 解读'}).click()
+  await ai.getByText('优先核实渠道库存。').waitFor()
+  await ai.getByText('查看依据 · 市场指标').click()
+  await ai.getByText('模拟依据').waitFor()
+  assert.equal(paidRequests,1)
+  console.log('PASS simulated AI consent, note opt-in, quoted prices withheld, evidence visible')
   assert(!JSON.stringify(next).includes('61234.56'))
   assert.equal(await vnm.inputValue(),'')
   console.log('PASS origin threshold, invalid amounts, reset and no amounts in report')
@@ -131,6 +153,9 @@ async function verify(browser) {
   const path = 'reports/'+first.series+'/1'
   const saved = await request(path,'GET',()=>w.getByLabel('查看历史版本').selectOption(first.series+'/1'))
   assert.deepEqual(saved,first)
+  await ai.getByText(/当前未启用模型/).waitFor()
+  assert.equal(await ai.getByText('模拟依据').count(),0)
+  assert.equal(paidRequests,1)
   await w.getByText('第 1 版 · 历史版本').waitFor()
   assert.equal(await w.locator('.go').count(),0)
   console.log('PASS TH 2027-10 VAT excluded; gap -20000 THB; JSON and frozen v1 exact')
