@@ -6,6 +6,7 @@ DATA = Path(__file__).resolve().parents[1] / 'data'
 TABLES = json.loads((DATA / 'tariff_history.json').read_text('utf8'))
 ORIGIN = json.loads((DATA / 'acfta_vehicle_origin.json').read_text('utf8'))
 FILING = json.loads((DATA / 'acfta_filing.json').read_text('utf8'))
+VERIFICATION = json.loads((DATA / 'tariff_verification.json').read_text('utf8'))
 CODES = {
     '87038097': '轿车（Sedan）',
     '87038098': '其他乘用车（含旅行车、跑车，不含厢式客车）',
@@ -48,6 +49,23 @@ def origin_checks(q, filing):
     ]
 
 
+def verification(q, codes):
+    guide = VERIFICATION[q.country]
+    candidates = '、'.join(row['code'].replace('.', '') for row in codes)
+    period = q.import_month or '尚未确定'
+    proof = {'available':'已有原产文件，适用性待核对', 'unknown':'原产文件情况未定',
+             'unavailable':'目前无法提供原产文件'}[q.origin_document]
+    inquiry = (
+        f'拟从中国出口全新纯电乘用整车至{q.country}，预计进口月份为{period}。{proof}。\n'
+        f'1. 请按实际车型、座位数、用途及整车配置核对商品归类。候选税号 {candidates}，请说明最终税号及依据。\n'
+        f'2. 请注明本次估价采用的日期和适用条件。进口时请凭{guide["evidence"]}复核。\n'
+        '3. 请分列一般进口关税税率、中国—东盟协定税率、享惠所需材料及其他税费，附官方依据和有效期。'
+        '若无法确认享惠，请同时提供不享惠方案。'
+    )
+    return dict(guide, inquiry=inquiry, candidates=candidates, month=q.import_month,
+                status='date_rate_unverified')
+
+
 def schedule_comparison(q, kind, mode):
     table = TABLES.get(q.country)
     if (not table or kind != 'vehicle' or mode != 'explore' or q.business != '一般贸易出口'
@@ -61,7 +79,7 @@ def schedule_comparison(q, kind, mode):
     if not codes:
         return None
     filing = filing_guide(q)
-    return dict(table, filing=filing, origin_checks=origin_checks(q, filing), origin_rule=ORIGIN,
+    return dict(table, verification=verification(q, codes), filing=filing, origin_checks=origin_checks(q, filing), origin_rule=ORIGIN,
                 origin_source=ORIGIN['sources'][0]['url'],
                 project_window=project_window(q.import_month) if q.country=='印度尼西亚' else None,
                 country=q.country, codes=codes, checked_on='2026-12-26',

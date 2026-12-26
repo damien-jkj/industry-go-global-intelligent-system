@@ -278,3 +278,18 @@ def test_acfta_country_filing_guide():
         assert result['eligibility'] is result['tariff_rate'] is None
     assert screen(c,2,import_month='2023-04')['tariff_history']['filing'] is None
     assert screen(c,2,import_month='2023-05')['tariff_history']['filing']['since']=='2023-04-28'
+
+
+def test_date_verification_matches_country_month_and_candidate():
+    c = session('enterprise')
+    for i,mark,other in [(0,'卸货港','PIB'),(2,'PIB','卸货港')]:
+        result = screen(c,i,hs='87038097',import_month='2027-01',origin_document='available')
+        guide = result['tariff_history']['verification']
+        assert mark in guide['event'] and other not in str(guide)
+        assert guide['candidates']=='87038097' and '87038098' not in guide['inquiry']
+        assert '2027-01' in guide['inquiry'] and '已有原产文件' in guide['inquiry']
+        assert '%' not in guide['inquiry']
+        assert result['tariff_rate'] is result['eligibility'] is None
+    for status,phrase in [('unknown','情况未定'),('unavailable','无法提供')]:
+        guide = screen(c,import_month=None,origin_document=status)['tariff_history']['verification']
+        assert '尚未确定' in guide['inquiry'] and phrase in guide['inquiry']

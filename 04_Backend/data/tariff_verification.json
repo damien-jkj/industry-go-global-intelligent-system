@@ -1,0 +1,22 @@
+{
+  "泰国": {
+    "event": "一般进口按法定进口完成时点核对税率。海运通常看载货船舶进入卸货港或交付港时，陆运看运输工具进入边境口岸时，空运看飞机进入设关机场时。",
+    "exception": "保税仓储、过境或转运转进口等情形另核第 14 条例外。",
+    "evidence": "运输方式、实际到港或入境记录及适用计税时点",
+    "authority": "泰国海关法第 14、50 条（海关网站非正式英译）",
+    "authority_url": "https://www.customs.go.th/data_files/a48902e107a80bbbfc83d38742957569.pdf#page=6",
+    "portal": "泰国海关税则查询入口",
+    "portal_url": "https://www.customs.go.th/th/tariff-classification",
+    "instructions": "用八位候选税号和进口日期查询。核对完整品名、附加代码、一般税率和中国—东盟协定待遇。"
+  },
+  "印度尼西亚": {
+    "event": "一般内销进口按进口申报单（PIB）取得海关登记编号时的商品归类、进口关税及进口环节税率办理。",
+    "exception": "核对登记时间，不能仅凭合同日期或预计到港日期锁定税率。",
+    "evidence": "PIB 登记编号、登记时间及对应税则版本",
+    "authority": "印尼海关 · 一般内销进口",
+    "authority_url": "https://www.beacukai.go.id/impor-untuk-dipakai",
+    "portal": "印尼国家贸易资料库 INTR",
+    "portal_url": "https://www.insw.go.id/intr",
+    "instructions": "按八位候选税号查看商品详情，核对适用日期、一般税率和中国—东盟协定税率。另查投资项目批准及期限。"
+  }
+}
