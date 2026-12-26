@@ -69,6 +69,10 @@ def test_historical_schedules_in_report_snapshot(monkeypatch):
     assert th['screening']['tariff_history']['acfta']['percent']==0
     assert th['screening']['tariff_rate'] is None
     idn = post(country='印度尼西亚',currency='IDR')
+    for report in (th,idn):
+        rule = report['screening']['tariff_history']['origin_rule']
+        assert rule['heading']=='8703' and rule['threshold_percent']==40
+        assert len(rule['sources'])==2 and report['screening']['eligibility'] is None
     assert idn['screening']['tariff_history']['acfta']['percent']==50
     assert 'customs.go.th' not in str(idn)
     assert post(product_type='battery')['screening']['tariff_history'] is None

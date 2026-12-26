@@ -2,7 +2,9 @@
 import json
 from pathlib import Path
 
-TABLES = json.loads((Path(__file__).resolve().parents[1] / 'data/tariff_history.json').read_text('utf8'))
+DATA = Path(__file__).resolve().parents[1] / 'data'
+TABLES = json.loads((DATA / 'tariff_history.json').read_text('utf8'))
+ORIGIN = json.loads((DATA / 'acfta_vehicle_origin.json').read_text('utf8'))
 CODES = {
     '87038097': '轿车（Sedan）',
     '87038098': '其他乘用车（含旅行车、跑车，不含厢式客车）',
@@ -45,8 +47,8 @@ def schedule_comparison(q, kind, mode):
              for code, desc in CODES.items() if q.hs in (None, '870380', code)]
     if not codes:
         return None
-    return dict(table, origin_checks=origin_checks(q),
-                origin_source='https://asean.org/wp-content/uploads/2021/09/02-ANNEX-1-ACFTA-Ugrading-Protocol-ACFTAROO-text-22Nov2015_13.15-f....pdf',
+    return dict(table, origin_checks=origin_checks(q), origin_rule=ORIGIN,
+                origin_source=ORIGIN['sources'][0]['url'],
                 project_window=project_window(q.import_month) if q.country=='印度尼西亚' else None,
                 country=q.country, codes=codes, checked_on='2026-12-26',
                 usage='historical_comparison_only', reviewed=False,

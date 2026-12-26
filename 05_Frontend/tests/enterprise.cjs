@@ -54,7 +54,7 @@ async function verify(browser) {
   await panel.getByLabel(/预计进口/).fill('2027-01')
   const screened = await request('compliance/screen','POST',()=>panel.getByText('开始筛查').click())
   await panel.locator('.tariff-history').getByText('8703.80.97').waitFor()
-  await panel.locator('.tariff-history summary').click()
+  await panel.getByText(/核对协定原产资格/).click()
   await panel.locator('.tariff-history').getByText('物流方',{exact:true}).waitFor()
   assert.equal(await panel.locator('.tariff-history .window').count(),0)
   const vat='RD-VAT-807-2026'
@@ -66,6 +66,16 @@ async function verify(browser) {
   const first = await generate()
   assert.deepEqual(first.screening.tariff_history,screened.tariff_history)
   await w.locator('.tariff-history').getByText('泰国 · 2022 年进口关税表对照').waitFor()
+  const trial = w.locator('.tariff-history .origin')
+  await trial.locator('summary').click()
+  const fob=trial.getByLabel(/离岸价/), vnm=trial.getByLabel(/非原产材料价值/)
+  await fob.fill('100,000')
+  assert.equal(await trial.locator('output').textContent(),'')
+  for (const [value,phrase] of [['60000','正好达到'],['60000.01','低于'],['59999.99','高于'],
+                               ['-1','不能为负'],['100001','超过离岸价'],['61234.56','低于']]) {
+    await vnm.fill(value)
+    await trial.locator('output').filter({hasText:phrase}).waitFor()
+  }
   assert.equal(first.inputs.market_year,2025)
   assert.equal(first.inputs.business_note,'曼谷通勤市场')
   assert.equal(first.inputs.country,'泰国')
@@ -80,6 +90,9 @@ async function verify(browser) {
   await w.getByLabel(/我方底价/).fill('510000')
   await w.getByLabel(/共同交付地点/).fill('曼谷到店，每辆含运费')
   const next = await generate()
+  assert(!JSON.stringify(next).includes('61234.56'))
+  assert.equal(await vnm.inputValue(),'')
+  console.log('PASS origin threshold, invalid amounts, reset and no amounts in report')
   assert.equal(next.version,2)
   assert.equal(next.series,first.series)
   assert.equal(next.pricing.gap,-20000)

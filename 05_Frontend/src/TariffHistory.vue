@@ -1,4 +1,5 @@
 <script setup>
+import OriginEstimate from './OriginEstimate.vue'
 defineProps({entry:{type:Object,required:true}})
 </script>
 <template>
@@ -17,10 +18,11 @@ defineProps({entry:{type:Object,required:true}})
   <p>{{entry.interpretation}}</p>
   <p v-if="entry.project_window" class="window"><b>投资项目优惠</b>　{{entry.project_window}}</p>
   <p><b>本批材料</b>　{{entry.origin_hint}}</p>
+  <OriginEstimate v-if="entry.origin_rule" :entry="entry"/>
   <details v-if="entry.origin_checks?.length">
    <summary>核对协定原产资格 · 向谁索取哪些材料？</summary>
    <p v-for="row in entry.origin_checks" :key="row.role"><b>{{row.role}}</b>　{{row.action}}</p>
-   <a :href="entry.origin_source" target="_blank" rel="noopener">东盟秘书处 · 原产地规则第 4、5、8、14 条 ↗</a>
+   <a v-if="!entry.origin_rule" :href="entry.origin_source" target="_blank" rel="noopener">东盟秘书处 · 原产地规则第 4、5、8、14 条 ↗</a>
   </details>
   <p class="note">{{entry.change_notice}} <a v-if="entry.revision_url" :href="entry.revision_url" target="_blank" rel="noopener">查看修订记录 ↗</a></p>
   <div class="sources">
