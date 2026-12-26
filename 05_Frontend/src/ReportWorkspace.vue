@@ -16,6 +16,8 @@ const year=new Date().getFullYear()
 const currency=c=>({'泰国':'THB','印度尼西亚':'IDR'}[c]||'USD')
 const blank=country=>({country,market_year:year-1,product_type:'vehicle',business:'一般贸易出口',review_mode:'standard',import_month:'',origin_document:'unknown',business_note:'',currency:currency(country),buyer_ceiling:'',seller_floor:'',price_basis:''})
 const form=ref({...blank(props.context.country||'泰国'),...props.context})
+const staleScan=ref(false)
+const linkedScan=computed(()=>form.value.scan_revision && form.value.country===props.context.country && form.value.review_mode===props.context.review_mode)
 const report=ref(null), history=ref([]),busy=ref(false),error=ref(''),sample=ref(false)
 const screen=computed(()=>report.value?.screening)
 const input=computed(()=>report.value?.inputs)
@@ -38,14 +40,17 @@ function reset(){
 }
 function updateMarket(){
  const {country,market_year,product_type,review_mode,business}=form.value
- form.value={...blank(country),market_year,product_type,review_mode,business}
+ form.value={...blank(country),market_year,product_type,review_mode,business,
+   scan_revision:country===props.context.country?form.value.scan_revision:undefined}
 }
 async function run(path){
  if(busy.value)return
  error.value=''
  busy.value=true
+ staleScan.value=false
  try{
   const f={...form.value}
+  if(!linkedScan.value)delete f.scan_revision
   if(!importing.value)Object.assign(f,{import_month:null,origin_document:'unknown',buyer_ceiling:null,seller_floor:null,price_basis:''})
   for(const k of ['import_month','buyer_ceiling','seller_floor'])if(f[k]==='')f[k]=null
   if(report.value)Object.assign(f,{series:report.value.series,base_version:report.value.version})
@@ -59,7 +64,8 @@ async function run(path){
   try{await refresh()}catch{error.value='报告已载入，历史列表暂时无法刷新。'}
  }catch(e){
   const code=e.response?.status
-  error.value=code===409?'已有更新版本，请在历史记录中选择最新版。':code===422?'请检查统计年度、进口月份和单价。单价请填写正整数。':'报告请求失败，请检查后端和登录状态。'
+  staleScan.value=e.response?.data?.detail?.code==='SCAN_CHANGED'
+  error.value=staleScan.value?'扫描后市场资料已更新。请返回决策实验室重新扫描，或使用最新资料保留当前填写内容。':code===409?'已有更新版本，请在历史记录中选择最新版。':code===422?'请检查统计年度、进口月份和单价。单价请填写正整数。':'报告请求失败，请检查后端和登录状态。'
   if(code===409)await refresh().catch(()=>{})
  }finally{busy.value=false}
 }
@@ -88,7 +94,7 @@ function printReport(){window.print()}
   <fieldset :disabled="busy">
    <div v-if="!report" class="paper">
     <h2>选择本次研判对象</h2>
-    <p>{{context.country?'已带入决策实验室的条件，请核对后生成。':'选择市场、商品和统计年度，系统会查询当前资料库并保存第一版。'}}</p>
+    <p>{{linkedScan?'已带入决策实验室的条件。生成前会核对扫描时的资料版本。':'选择市场、商品和统计年度，系统会查询当前资料库并保存第一版。'}}</p>
     <div class="grid">
      <label>目标市场<select v-model="form.country" @change="updateMarket"><option v-for="c in countries" :key="c">{{c}}</option></select></label>
      <label>出口商品<select v-model="form.product_type" @change="updateMarket"><option v-for="(v,k) in products" :value="k" :key="k">{{v}}</option></select></label>
@@ -173,6 +179,7 @@ function printReport(){window.print()}
   </fieldset>
  </form>
  <p v-if="error" role="alert">{{error}}</p>
+ <button type="button" v-if="staleScan && linkedScan" :disabled="busy" @click="form.scan_revision=undefined;run()">保留填写内容，用最新资料生成</button>
  <details class="tools sample" @toggle="sample=$event.target.open">
   <summary>查看原始交互样例（固定泰国案例）</summary>
   <iframe v-if="sample" title="泰国报告固定样例" :srcdoc="reportHtml" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"></iframe>

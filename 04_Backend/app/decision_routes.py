@@ -39,6 +39,7 @@ def scenario(body:Scenario,user=Depends(current_user)):
 
 
 class Analysis(BaseModel):
+    scan_revision: str | None = Field(default=None, pattern='^[a-f0-9]{64}$')
     country:Country
     industry:Industry
     include_pending:bool=True
@@ -51,6 +52,8 @@ def analyze(body:Analysis,user=Depends(current_user)):
     from .qa_service import answer_question
     rows=read_sources()
     scan=build_scan([body.country],body.industry,rows,body.include_pending,body.focus,mode_for(body))
+    if body.scan_revision and body.scan_revision != scan['markets'][0]['scan_revision']:
+        raise HTTPException(409, detail={'code':'SCAN_CHANGED'})
     ids=set(scan['sources'])
     selected=[r for r in rows if r['id'] in ids]
     question=f'针对{body.country}的{body.industry}，分析产业结构与产业链环节、市场规模及增长趋势、需求与可用供给的缺口。企业关注点：{body.focus or "尚未指定细分产品"}。区分数据事实、历史统计、预测和推断；逐项引用资料编号与年份。不能根据论文数量、销量或产能单独断言供不应求。缺同口径供需量时明确不能计算实际缺口。给出可验证的研究判断及补数顺序，不承诺订单或投资收益。'

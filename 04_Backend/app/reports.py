@@ -11,6 +11,8 @@ from sqlalchemy.dialects.mysql import MEDIUMTEXT
 from sqlalchemy.exc import IntegrityError
 
 from .admission import Mode, admit
+from .decision_service import build_scan
+from .report_evidence import evidence_context
 from .database import engine, metadata
 from .market_agent import FIELDS, research
 from .markets import Country
@@ -42,6 +44,7 @@ class Request(BaseModel):
     currency: Literal['THB','IDR','CNY','USD'] = 'USD'
     price_basis: str = Field(default='', max_length=180)
     series: str | None = Field(default=None, pattern='^[a-f0-9]{32}$')
+    scan_revision: str | None = Field(default=None, pattern='^[a-f0-9]{64}$')
     base_version: int | None = Field(default=None, ge=1)
 
 
@@ -107,7 +110,7 @@ def build(q, rows):
         recommendation = '可先对照当地在售配置，核实渠道采购价。暂缓承诺含税交付价。'
     else:
         recommendation = '先向当地渠道核实同类车型的价格与售后条件，再测算交付成本。'
-    return dict(recommendation=recommendation, inputs=q.model_dump(exclude={'series','base_version'}), model_used=False,
+    return dict(recommendation=recommendation, inputs=q.model_dump(exclude={'series','base_version','scan_revision'}), model_used=False,
                 metrics=metrics, previous_sales=previous, growth=growth, sources=refs,
                 summary=lead, screening=screening, pricing=pricing(q))
 
@@ -134,6 +137,11 @@ def read_report(series: str, version: int, user=Depends(current_user)):
     return load(user['account'], series, version)
 
 
+@router.get('/{series}/{version}/evidence')
+def report_evidence(series: str, version: int, user=Depends(current_user)):
+    return evidence_context(load(user['account'], series, version))
+
+
 @router.post('')
 def generate(q: Request, user=Depends(current_user)):
     owner = user['account']
@@ -146,7 +154,14 @@ def generate(q: Request, user=Depends(current_user)):
     if q.business == '当地生产投资' and (q.origin_document!='unknown' or q.import_month
             or q.buyer_ceiling or q.seller_floor or q.price_basis):
         raise HTTPException(422,'IMPORT_FIELDS_NOT_APPLICABLE')
-    report = build(q, read_sources())
+    rows = read_sources()
+    if q.scan_revision:
+        scan = build_scan([q.country], '新能源汽车', rows, review_mode=q.review_mode)
+        if q.scan_revision != scan['markets'][0]['scan_revision']:
+            raise HTTPException(409, detail={'code':'SCAN_CHANGED'})
+    report = build(q, rows)
+    if q.scan_revision:
+        report['scan_revision'] = q.scan_revision
     report.update(series=q.series or uuid4().hex, version=(q.base_version or 0)+1,
                   created=datetime.now(timezone.utc).isoformat(),
                   title=f'{q.country} · {PRODUCTS[q.product_type]} · {q.market_year}',

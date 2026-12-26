@@ -66,7 +66,22 @@ async function verify(browser) {
   assert.equal(await w.getByLabel('资料范围').inputValue(),'explore')
   assert.equal(await w.locator('input[type=month]').inputValue(),'2027-01')
   assert.equal(await w.locator('textarea').inputValue(),'曼谷通勤市场')
-  const first = await generate()
+  // Simulate an outdated revision while using the real conflict handler.
+  let submitted
+  await page.route('**/api/reports', route => {
+    submitted = route.request().postDataJSON()
+    return route.continue({postData:JSON.stringify({...submitted,scan_revision:'0'.repeat(64)})})
+  }, {times:1})
+  await w.locator('.go').click()
+  await w.getByRole('alert').filter({hasText:'市场资料已更新'}).waitFor()
+  assert.match(submitted.scan_revision, /^[a-f0-9]{64}$/)
+  const first = await request('reports','POST',()=>w.getByText('保留填写内容，用最新资料生成').click())
+  assert.equal(first.version,1)
+  assert.equal(first.model_used,false)
+  assert.equal(first.screening.tariff_rate,null)
+  assert.equal(first.screening.eligibility,null)
+  assert.equal(first.scan_revision,undefined)
+  console.log('PASS stale scan rejected, fresh report keeps business inputs')
   assert.deepEqual(first.screening.tariff_history,screened.tariff_history)
   await w.locator('.tariff-history').getByText('泰国 · 2022 年进口关税表对照').waitFor()
   const verifyRate = w.locator('.rate-verify')

@@ -1,6 +1,7 @@
 """Evidence-led scans. Counts are coverage, never opportunity or investment scores."""
 import math,re
 from .admission import admit
+from .report_evidence import market_revision
 from collections import defaultdict
 from datetime import datetime,timezone
 
@@ -105,7 +106,7 @@ def build_scan(countries,industry,rows,include_pending=True,focus='',review_mode
             if r['id'] in useful:index[r['id']]=source_card(r)
         for item in limitations:
             if item['dimension']!='comparison':actions.append({'id':country+':'+item['dimension']+':'+str(len(actions)),'country':country,**item})
-        markets.append({'country':country,'source_count':len(direct),'reviewed_count':sum(r.get('reviewStatus')=='已人工复核' for r in direct),'context_source_ids':[r['id'] for r in context[:4]],'metric_count':len(metrics),'latest_year':latest,'structure':structure,'shares':shares,'capacity':capacity,'growth':growth,'trends':trends(metrics),'gaps':gaps,'signals':signals,'limitations':limitations,'status':{'structure':'partial' if any(s['source_ids'] for s in structure) or shares else 'missing','capacity':'available' if any(m['basis']!='预测值' for m in capacity) else 'forecast_only' if capacity else 'missing','gap':'available' if gaps else 'signals_only' if signals else 'missing'}})
+        markets.append({'country':country,'scan_revision':market_revision(country,review_mode,direct+context),'source_count':len(direct),'reviewed_count':sum(r.get('reviewStatus')=='已人工复核' for r in direct),'context_source_ids':[r['id'] for r in context[:4]],'metric_count':len(metrics),'latest_year':latest,'structure':structure,'shares':shares,'capacity':capacity,'growth':growth,'trends':trends(metrics),'gaps':gaps,'signals':signals,'limitations':limitations,'status':{'structure':'partial' if any(s['source_ids'] for s in structure) or shares else 'missing','capacity':'available' if any(m['basis']!='预测值' for m in capacity) else 'forecast_only' if capacity else 'missing','gap':'available' if gaps else 'signals_only' if signals else 'missing'}})
     return {'review_mode':review_mode,'algorithm':'decision-scan-v1','generated_at':datetime.now(timezone.utc).isoformat(),'industry':industry,'focus':focus,'countries':countries,'include_pending':include_pending,'markets':markets,'sources':index,'actions':actions,'methodology':['扫描只读取已入库资料，候选论文未入库时不参与。','产业链环节为关键词资料映射，不是产业规模或企业完整名录；企业关注点用于记录研究任务，尚不自动判定产品匹配。','同比仅在同来源、同指标、同单位、同数值类型且相邻年度下计算，基期为零不计算；预测值单独显示。','实际供需差额仅对显式标注且同口径的需求和可用供给配对，不用销量减产能、份额或论文数量推算。','未设置投资排名或综合机会分；缺项不按零处理。']}
 
 

@@ -156,6 +156,8 @@ def screen_product(q, rows):
             detail='需核对适用主体、实施条款和产品条件'
         if 'note' in item:
             detail = (detail + ' ' if start or end else '') + item['note']['action']
+        if row.get('status')=='历史窗口已结束' or row.get('policyState') in ('历史或失效','草案'):
+            item['historical'] = True
         matched.append(dict(item,reason=detail))
         evidence.append(row)
     result['conditions'].update(product_type=kind,review_mode=mode)
