@@ -1,18 +1,15 @@
-﻿# 远航 · 前端交互原型
+# 远航前端
 
-依据项目计划书与 issue #3，使用 Vue 3 + Vite + Element Plus + ECharts + Axios。
+首次演示推荐使用[独立预览](../04_Backend/REPRODUCE.md)。若已按[项目说明](../README.md)在本机 8000 端口启动后端，在 05_Frontend 目录执行以下命令。
 
-```powershell
-cd D:\软工管\05_Frontend
-npm install
-npm run dev
+```sh
+npm ci
+VITE_USE_BACKEND=true VITE_API_BASE_URL=http://127.0.0.1:8000/api npm run dev
 ```
 
-打开终端显示的地址，默认 http://127.0.0.1:5173 。构建：`npm run build`。
+Windows PowerShell 请先分别执行 `$env:VITE_USE_BACKEND='true'` 和 `$env:VITE_API_BASE_URL='http://127.0.0.1:8000/api'`，再运行 `npm ci` 和 `npm run dev`。访问终端显示的地址，通常为 http://127.0.0.1:5173/ 。
 
-四个页面：首页、市场看板、合规筛查、AI 智能问答。详见 DESIGN.md。
-所有政策和问答均为明确标识的演示占位；未连接真实后端或 AI。
-地图为东南亚位置示意，精确世界底图待接入。接口提案见 src/api.js。
+前端以 Portal.vue 为入口。未启用后端时使用本地演示模式。完整流程需要连接 API，详见[演示路线](../01_Docs/delivery/演示与复验.md)。
 
 ## 企业流程验收（E4）
 

@@ -1,46 +1,10 @@
-# 当前运行存储：MySQL
+# 远航后端
 
-请先阅读 [MySQL 配置与迁移](MYSQL.md)。下方为此前阶段说明，涉及 SQLite 的部分已被 MYSQL.md 取代。
-
-# Evidence API · 第一阶段后端
-
-在仓库根目录运行：
-
-```powershell
-python -m venv 04_Backend/.venv
-04_Backend/.venv/Scripts/python.exe -m pip install -r 04_Backend/requirements.txt
-cd 04_Backend
-.venv/Scripts/python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
-```
-
-接口文档：http://127.0.0.1:8000/docs
-测试：在 04_Backend 执行 `.venv/Scripts/python.exe -m pytest -q`。
-
-## 已实现
-
-- GET /api/health：服务状态，明确无模型。
-- GET /api/sources：国家、行业、整理方式、关键词过滤和分页。
-- GET /api/sources/{id}：来源详情或 404。
-- POST /api/compliance/screen：产品条件校验、国家行业参考依据和资料缺项。
-- POST /api/qa：显式 503，模型尚未配置，不能返回模板冒充 AI。
-
-数据是此前官方网页的整理快照，核验日 2026-11-28；没有后台爬虫或实时更新。数据来自前端 sourceRecords.js 的本次导出，运行时由后端 JSON 加载；后续应以数据库和版本管理为唯一数据源。不能仅根据国家行业相同认定政策适用于具体产品。税率、优惠资格缺失返回 null，不填零。
-
-## 前端资料接口模式
-
-启动后端后，在 05_Frontend 执行：
-
-```powershell
-$env:VITE_USE_BACKEND = 'true'
-$env:VITE_API_BASE_URL = 'http://127.0.0.1:8000/api'
-npm run dev
-```
-
-仅“官方信息与政策”切换为后端数据；失败明确展示，不能静默回退本地资料。默认仍为本地快照模式。合规筛查和登录尚未切换真实后端。
-
-## 接下来
-
-优先实现服务端账号/角色、持久化报告与任务、审核及版本记录，再接真实 RAG。当前接口为无需登录的只读资料与无状态筛查，不对公网部署；前端演示登录不构成服务端鉴权。不保存企业输入，也不调用模型。新增写接口前先实现鉴权、归属校验和审计。
+- [独立复验与演示](REPRODUCE.md)使用临时 MySQL。持续运行请按[项目说明](../README.md)配置数据库、服务端账号和前端地址，迁移参见 [MySQL 说明](MYSQL.md)。
+- 启动后打开 http://127.0.0.1:8000/docs 查看接口。后端模式通过登录会话控制业务访问，管理接口另查角色。请勿将本机演示账号暴露到公网。
+- 资料库由初始资料、同步快照和后续审核记录组成。商品筛查按市场、商品、业务和证据范围返回匹配与排除依据。实际税率与优惠资格无依据时为 `null`。
+- `POST /api/reports` 保存用户输入和当次报告快照，换账号不能读取其他账号的报告。同一演示账号共享历史，请勿填写真实机密数据。浏览器内的区域价值成分试算金额不提交。
+- 报告的规则计算可在模型关闭时运行。智能问答、论文评分与评测有独立的配置和证据要求。
 
 ## 决策扫描接口
 
