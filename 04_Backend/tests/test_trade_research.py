@@ -1,0 +1,61 @@
+from test_academic import client
+from app import qa_service
+
+url='/api/decision/trade/'
+
+def test_trade_version():
+    c=client('enterprise')
+    assert c.post(url+'sync').status_code==403
+    d=c.get(url+'GBR/2025').json()
+    assert len(d['months'])==12 and d['hhi'] and d['qty']==499533
+    a=client()
+    assert a.post(url+'sync').json()['added']>0
+    assert a.post(url+'sync').json()['added']==0
+    assert c.get(url+'GBR/2025').json()==dict(d,source='数据库')
+
+def test_research(monkeypatch):
+    c=client()
+    def run(**kwargs):return c.post(url+'research',json=kwargs)
+    d=run(question='推荐2025年欧洲进口增长的前3个市场').json()
+    assert d['plan']['growing'] and d['plan']['region']=='欧洲'
+    assert len(d['items'])==3 and len(d['weights'])==5
+    assert all(x['best']<=x['rank']<=x['worst'] for x in d['items'])
+    monkeypatch.setattr(qa_service,'model_status',lambda:dict(enabled=True,key_configured=True))
+    monkeypatch.setattr(qa_service,'model_json',lambda *_:dict(limit=2))
+    assert len(run(question='推荐两个',use_model=True).json()['items'])==2
+    monkeypatch.setattr(qa_service,'model_json',lambda *_:dict(limit=100))
+    assert run(question='推荐全部',use_model=True).status_code==422
+
+
+def test_advice_requires_two_valid_responses(monkeypatch):
+    import httpx,json
+    c=client()
+    def ask():return c.post(url+'advice',json={'question':'推荐5个欧洲市场，比较进口规模','run_id':'check'})
+    monkeypatch.setenv('LLM_ENABLED','0')
+    assert ask().status_code==503
+    monkeypatch.setenv('LLM_ENABLED','1')
+    monkeypatch.setenv('LLM_MODEL','deepseek-flash')
+    monkeypatch.setenv('DEEPSEEK_API_KEY','mock')
+    modes=[]
+    def post(endpoint,**kwargs):
+        payload=kwargs['json']
+        modes.append(payload['thinking']['type'])
+        message={}
+        data={'region':'欧洲','limit':5,'tools':['forecast','origins','monthly']}
+        if modes[-1]=='enabled':
+            rows=json.loads(payload['messages'][-1]['content'])['items']
+            data=dict(priority=rows[0]['code'],markets=[dict(code=r['code'],reason='市场有增长潜力',risk='基数影响',action='核实终端销量') for r in rows])
+            if len(modes)>2:data['priority']='INVALID'
+            message['reasoning_content']='never-forward'
+        message['content']=json.dumps(data)
+        return httpx.Response(200,request=httpx.Request('POST',endpoint),json={'choices':[{'message':message}]})
+    monkeypatch.setattr(httpx,'post',post)
+    response=ask()
+    assert modes==['disabled','enabled']
+    assert response.status_code==200 and 'never-forward' not in response.text
+    assert response.json()['calls'][1]['thinking_confirmed']
+    assert len(response.json()['direct_answers'])==5
+    assert response.json()['study']['items'][0]['months']
+    assert c.get('/api/decision/progress/check').json()['stage']
+    assert not client('enterprise').get('/api/decision/progress/check').json()['stage']
+    assert ask().status_code==502

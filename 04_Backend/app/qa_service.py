@@ -10,7 +10,7 @@ GROUPS=[['关税','税率','税费','进口税','tariff','duty'],['认证','技�
 QA_DEADLINE=120
 logger=logging.getLogger(__name__)
 
-def model_json(messages):
+def model_json(messages, *, thinking=False, receipt=None):
     request_id=uuid.uuid4().hex[:12]
     results=queue.Queue(maxsize=1)
     expired=threading.Event()
@@ -19,13 +19,14 @@ def model_json(messages):
         try:
             model=model_status()['model']
             payload={'model':model,'messages':messages,'response_format':{'type':'json_object'},'max_tokens':8192,'stream':False}
-            if model.startswith('deepseek-'):payload['thinking']={'type':'disabled'}
+            if model.startswith('deepseek-'):payload['thinking']={'type':'enabled' if thinking else 'disabled'}
             for attempt in range(2):
                 remaining=deadline-time.perf_counter()
                 if expired.is_set() or remaining<=0:raise httpx.ReadTimeout('QA deadline exceeded')
                 response=httpx.post(os.environ.get('LLM_BASE_URL','https://api.deepseek.com').rstrip('/')+'/chat/completions',headers={'Authorization':'Bearer '+os.environ['DEEPSEEK_API_KEY']},json=payload,timeout=httpx.Timeout(min(90,remaining),connect=min(10,remaining)))
                 response.raise_for_status()
-                choice=response.json()['choices'][0]
+                reply=response.json()
+                choice=reply['choices'][0]
                 if choice.get('finish_reason')=='length':
                     if attempt or expired.is_set() or deadline-time.perf_counter()<20:raise ValueError('MODEL_OUTPUT_TRUNCATED')
                     logger.info('QA retry request_id=%s reason=output_length',request_id)
@@ -34,6 +35,13 @@ def model_json(messages):
                     continue
                 output=json.loads(choice['message']['content'])
                 if not isinstance(output,dict):raise ValueError('MODEL_RESPONSE_INVALID')
+                if receipt is not None:
+                    usage=reply.get('usage') or {}
+                    tokens=(usage.get('completion_tokens_details') or {}).get('reasoning_tokens') or 0
+                    receipt.update(model=reply.get('model') or model, request_id=request_id,
+                                   thinking_requested=payload.get('thinking',{}).get('type')=='enabled',
+                                   thinking_confirmed=bool(choice['message'].get('reasoning_content') or tokens),
+                                   tokens=usage.get('total_tokens'))
                 results.put((True,output));return
         except Exception as exc:results.put((False,exc))
     threading.Thread(target=request,daemon=True,name='qa-model-request').start()
