@@ -46,7 +46,7 @@ def test_meter_refuses_retries_and_unapproved_cases():
     meter.current='qa'
     with pytest.raises(RuntimeError,match='REQUEST_LIMIT'):
         call()
-    assert sent==[1500] and meter.entries['decision']['usage']['total_tokens']==123
+    assert sent==[3200] and meter.entries['decision']['usage']['total_tokens']==123
 
 
 def test_sales_ranking_keeps_years_and_review_scope():

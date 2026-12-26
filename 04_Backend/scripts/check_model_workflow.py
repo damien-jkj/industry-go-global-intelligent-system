@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 CASES = ('qa', 'decision', 'fleet', 'service')
 ENDPOINT = 'https://api.deepseek.com'
-OUTPUT_LIMIT = 1500
+OUTPUT_LIMIT = {'qa': 3200, 'decision': 3200, 'fleet': 1500, 'service': 1500}
 INPUT_CHARS = 32000
 
 
@@ -23,7 +23,7 @@ def fixture(payload):
         source = payload['target_evidence'][0]
         return dict(direct_answers=[dict(text='模拟回答，仅检查证据编号。', source_ids=[source['id']])],
                     analogies=[], gaps=[])
-    sections = {name: dict(text='请核对本地市场资料。', refs=[ids[0]])
+    sections = {name: dict(text='请核对本地市场资料。', ref=ids[0])
                 for name, ids in payload['sections'].items()}
     note = payload['enterprise']['business_note']
     sections['business_fit'].update(anchor=note, text=(
@@ -66,7 +66,8 @@ class Meter:
             content = json.dumps(fixture(payload), ensure_ascii=False)
             return httpx.Response(200, request=httpx.Request('POST',url),
                 json={'choices':[{'finish_reason':'stop','message':{'content':content}}]})
-        request['max_tokens'] = OUTPUT_LIMIT
+        request['max_tokens'] = OUTPUT_LIMIT[case]
+        record['output_limit'] = request['max_tokens']
         record['sent'] = True
         response = self.send(url, **kwargs)
         record['http'] = response.status_code
@@ -159,7 +160,7 @@ def main():
         env.update(DEEPSEEK_API_KEY='fixture-only',LLM_MODEL='offline-fixture')
     meter = Meter(cases, bool(args.live), httpx.post)
     audit = dict(mode=args.live or 'offline', stage='setup', attempts=meter.entries,
-                 reviews={}, quality='unrated', output_limit_per_request=OUTPUT_LIMIT)
+                 reviews={}, quality='unrated', output_limits={k:OUTPUT_LIMIT[k] for k in cases})
     with tempfile.TemporaryDirectory() as tmp:
         env['APP_TEST_SQLITE_URL']='sqlite:///'+str(Path(tmp)/'workflow.db')
         with patch.dict(os.environ,env), patch.object(httpx,'post',meter.post):

@@ -160,3 +160,51 @@ def test_price_and_policy_impacts_survive_without_model():
     _, fourth = create(c,**options)
     assert '价差不再适用' in str(fourth['impacts'])
     assert c.get(path).json()==second
+
+
+def test_scalar_refs_must_be_exact_and_unambiguous(model,monkeypatch):
+    c = session('enterprise')
+    path,_ = create(c,review_mode='explore',import_month='2027-01')
+    fake = qa_service.model_json
+    def ask():
+        return c.post(path+'/analysis',json={'confirmed':True})
+    for bad in ('P999','M1,M2',None,['M1']):
+        def invalid(messages):
+            response = fake(messages)
+            item = response['summary']
+            item.pop('refs')
+            item['ref'] = bad
+            return response
+        monkeypatch.setattr(qa_service,'model_json',invalid)
+        assert ask().json()['detail']['reason']=='SOURCE_SCOPE'
+    def conflict(messages):
+        response = fake(messages)
+        response['summary']['ref']='M1'
+        return response
+    monkeypatch.setattr(qa_service,'model_json',conflict)
+    assert ask().json()['detail']['reason']=='CONFLICTING_REFS'
+    def scalar(messages):
+        response = fake(messages)
+        for item in response.values():
+            item['ref']=item.pop('refs')[0]
+        return response
+    monkeypatch.setattr(qa_service,'model_json',scalar)
+    assert ask().json()['analysis']['sections']['summary']['refs']==['M1']
+
+
+def test_cross_topic_claim_is_flagged_without_fabricating_citations(model,monkeypatch):
+    c = session('enterprise')
+    path,_ = create(c)
+    fake = qa_service.model_json
+    def mixed(messages):
+        result = fake(messages)
+        result['summary'] = dict(text='销量同比上升，充电配套一般，需关注消费税。',ref='M1')
+        return result
+    monkeypatch.setattr(qa_service,'model_json',mixed)
+    result = c.post(path+'/analysis',json={'confirmed':True}).json()['analysis']
+    item = result['sections']['summary']
+    assert item['refs']==['M1']
+    assert len(item['warnings'])==3
+    assert '充电设施、消费税' in item['warnings'][0]
+    assert c.get(path+'/analysis').json()['analysis']==result
+    assert 'warnings' not in result['sections']['action']

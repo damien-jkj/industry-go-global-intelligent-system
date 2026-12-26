@@ -51,7 +51,12 @@ onUnmounted(()=>{closed=true;clearTimeout(timer)})
     <button class="tools" type="button" @click="download">导出解读 JSON</button></div>
    <p class="muted">{{analysis.model}} · {{new Date(analysis.created).toLocaleString('zh-CN')}} · {{analysis.shared.length?'已使用'+analysis.shared.map(k=>k==='pricing'?'报价条件':'企业说明').join('、'):'未使用企业说明或报价'}}。请对照原文核实推断。</p>
    <div v-for="(item,name) in analysis.sections" :key="name" class="finding">
-    <b>{{titles[name]}}</b><p>{{item.text}}</p>
+    <b>{{titles[name]}}</b>
+    <div v-if="item.warnings?.length" class="review">
+     <strong>引用需复核</strong>
+     <p v-for="warning in item.warnings" :key="warning">{{warning}}</p>
+    </div>
+    <p>{{item.text}}</p>
     <details v-for="id in item.refs" :key="id">
      <summary>查看依据 · {{analysis.evidence[id].label}}</summary>
      <p>{{analysis.evidence[id].detail}}</p>
@@ -85,6 +90,7 @@ onUnmounted(()=>{closed=true;clearTimeout(timer)})
 .interpret{margin:18px 0;padding:16px 20px;border:1px solid #c5dce3;border-radius:10px;background:#f7fbfc;color:#193c4c}
 .heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
 .muted,details{font-size:14px;color:#425f70}
+.review{background:#fff4df;color:#754312;border-left:3px solid #b4771d;padding:8px 12px;margin:8px 0;font-size:14px}
 .finding{border-top:1px solid #dce7ed;padding:12px 0;break-inside:avoid}
 .interpret p{margin:6px 0}
 summary{color:#076a69;cursor:pointer;padding:5px 0}
