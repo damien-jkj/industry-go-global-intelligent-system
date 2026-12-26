@@ -33,7 +33,12 @@ summary 给出有条件的决策建议，market 分析市场指标对目标商�
 gap 为空时只能建议先统一口径。changed_inputs 表示本版发生变化的已授权字段，优先回应这些变化；
 不得猜测旧值、旧版判断或未提供的企业条件。action 给出一项可执行的下一步。不得将行业销量等同于产品需求，或推断实际税率、许可、原产资格。
 每项一百五十字以内。数字和出处由系统展示，正文不要写数字、数量、百分比、链接或编号。
-政策只作核查线索，不下确定性结论。不要编造事实或复述敏感信息。"""
+政策只作核查线索，不下确定性结论。不要编造事实或复述敏感信息。
+输出前检查：顶层直接放 summary 等各节，不套 sections。每节的 refs 必须是允许列表中的字符串数组。
+text 内禁止出现阿拉伯数字（包括年份、政策编号、车型代号、百分比和引用编号），不写“免税”“无需认证”等字样。
+用“核对优惠条件”等措辞，具体数字由页面显示。business_fit 若存在，必须与 summary 和 action 不同，
+结构为 {"text":"针对企业约束的条件建议","refs":["M1"],"anchor":"从本版企业说明原样复制的连续片段"}。
+示例编号仅示意，请按各节实际允许列表选择。"""
 
 
 def prepare(report, options):
@@ -79,32 +84,34 @@ def prepare(report, options):
 
 def validate(output, payload, cards):
     sections = payload['sections']
-    def invalid():
-        raise HTTPException(502, detail={'code':'MODEL_EVIDENCE_INVALID'})
+    def invalid(reason, section=None):
+        raise HTTPException(502, detail={'code':'MODEL_EVIDENCE_INVALID', 'reason':reason, 'section':section})
     if not isinstance(output, dict) or set(output) != set(sections):
-        invalid()
+        invalid('SECTION_KEYS')
     result = {}
     for name, allowed in sections.items():
         item = output[name]
         if not isinstance(item, dict):
-            invalid()
+            invalid('SECTION_FORMAT',name)
         text, refs = item.get('text'), item.get('refs')
-        if (not isinstance(text, str) or not 1 <= len(text.strip()) <= 180
-                or re.search(r'\d|[%％]|https?://|[零一二三四五六七八九十百千万亿两]+(?:成|倍|万|亿|辆|元|泰铢|美元|个月|天|年|吨|点|%)|百分之|免税|零关税|无需认证|已获批|符合原产|保证获利', text)
-                or not isinstance(refs, list) or not 1 <= len(refs) <= 3
+        if not isinstance(text, str) or not 1 <= len(text.strip()) <= 180:
+            invalid('TEXT_LENGTH',name)
+        if re.search(r'\d|[%％]|https?://|[零一二三四五六七八九十百千万亿两]+(?:成|倍|万|亿|辆|元|泰铢|美元|个月|天|年|吨|点|%)|百分之|免税|零关税|无需认证|已获批|符合原产|保证获利', text):
+            invalid('TEXT_BOUNDARY',name)
+        if (not isinstance(refs, list) or not 1 <= len(refs) <= 3
                 or any(not isinstance(k, str) or k not in allowed for k in refs)):
-            invalid()
+            invalid('SOURCE_SCOPE',name)
         if name == 'business_fit':
             anchor = item.get('anchor')
             note = payload['enterprise']['business_note']
             if (not isinstance(anchor, str) or not 1 <= len(anchor.strip()) <= 40
                     or anchor.strip() not in note):
-                invalid()
+                invalid('NOTE_ANCHOR',name)
         result[name] = dict(text=text.strip(), refs=list(dict.fromkeys(refs)))
     generic = {result[k]['text'] for k in ('summary','action')}
     for k in ('business_fit','negotiation'):
         if k in result and result[k]['text'] in generic:
-            invalid()
+            invalid('GENERIC_ADVICE',k)
     used = {k for item in result.values() for k in item['refs']}
     return dict(sections=result, evidence={k:v for k,v in cards.items() if k in used})
 

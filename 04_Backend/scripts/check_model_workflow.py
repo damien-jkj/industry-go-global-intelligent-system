@@ -90,6 +90,8 @@ def run(client, meter, audit):
         if not res.is_success:
             detail = res.json().get('detail')
             code = detail.get('code') if isinstance(detail,dict) else None
+            if code=='MODEL_EVIDENCE_INVALID':
+                audit['validation'] = {k:detail.get(k) for k in ('reason','section')}
             raise RuntimeError(code or 'API_'+str(res.status_code))
         return res.json()
 
@@ -144,9 +146,9 @@ def run(client, meter, audit):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--live',choices=['qa','all'],help='Explicitly send one or four paid requests')
+    parser.add_argument('--live',choices=['qa','decision','fleet','reports','all'],help='Run only selected paid cases')
     args = parser.parse_args()
-    cases = CASES[:1] if args.live=='qa' else CASES
+    cases = {'qa': CASES[:1], 'decision': CASES[1:2], 'fleet': CASES[2:3], 'reports': CASES[2:]}.get(args.live, CASES)
     env = dict(APP_DEMO_ACCOUNTS='1',LLM_ENABLED='1',TRUST_V5='0',TRUST_PAGES='0',LLM_BASE_URL=ENDPOINT)
     if args.live:
         if not all(os.getenv(k,'').strip() for k in ('DEEPSEEK_API_KEY','LLM_MODEL')):
@@ -172,7 +174,9 @@ def main():
                 with TestClient(app) as client:
                     run(client,meter,audit)
             except RuntimeError as exc:
-                audit['failure'] = str(exc) if str(exc).replace('_','').isalnum() else 'FAILED'
+                record = meter.entries.get(audit['stage'], {})
+                audit['failure'] = ('MODEL_OUTPUT_TRUNCATED' if record.get('finish')=='length'
+                                    else str(exc) if str(exc).replace('_','').isalnum() else 'FAILED')
             finally:
                 engine().dispose()
     audit['provider_requests'] = sum(e['sent'] for e in meter.entries.values())
