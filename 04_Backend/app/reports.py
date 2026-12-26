@@ -14,6 +14,7 @@ from .admission import Mode, admit
 from .decision_service import build_scan
 from .report_evidence import evidence_context
 from .report_analysis import interpret
+from .report_changes import explain
 from .database import engine, metadata
 from .market_agent import FIELDS, research
 from .markets import Country
@@ -169,6 +170,8 @@ def generate(q: Request, user=Depends(current_user)):
                   changes=[k for k in report['inputs'] if old and old['inputs'][k]!=report['inputs'][k]],
                   updated_sections=[k for k in ('metrics','sources','previous_sales','screening','pricing')
                                     if old and old[k]!=report[k]])
+    if old:
+        report['impacts'] = explain(old, report)
     try:
         with engine().begin() as db:
             db.execute(reports.insert().values(owner=owner,body=json.dumps(report,ensure_ascii=False,allow_nan=False),

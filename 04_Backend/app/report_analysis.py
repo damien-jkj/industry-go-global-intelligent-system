@@ -27,7 +27,11 @@ PROMPT = """你是企业出海研究员。仅使用本次 JSON 中的资料，�
 返回 JSON 对象，各键必须与 sections 完全一致，每项为 {"text":"解读","refs":["M1"]}。
 每项引用一至三个能直接支持该判断的证据编号，只能来自该项允许列表。
 summary 给出有条件的决策建议，market 分析市场指标对目标商品的意义，policy 说明应核实的政策条件，
-action 给出一项可执行的下一步。不得将行业销量等同于产品需求，或推断实际税率、许可、原产资格。
+若有 business_fit，结合本版 business_note 中明确提出的客群、渠道或售后条件，说明该约束为什么影响方案、
+建议优先采取什么措施、满足什么条件再推进。给 business_fit 额外返回 anchor 字段，逐字摘录该约束的一段连续原文，
+不超过四十字。该摘录仅作输入核对，不写入解读正文。若有 negotiation，按本版 pricing.gap 的正负说明谈判顺序，
+gap 为空时只能建议先统一口径。changed_inputs 表示本版发生变化的已授权字段，优先回应这些变化；
+不得猜测旧值、旧版判断或未提供的企业条件。action 给出一项可执行的下一步。不得将行业销量等同于产品需求，或推断实际税率、许可、原产资格。
 每项一百五十字以内。数字和出处由系统展示，正文不要写数字、数量、百分比、链接或编号。
 政策只作核查线索，不下确定性结论。不要编造事实或复述敏感信息。"""
 
@@ -51,7 +55,6 @@ def prepare(report, options):
         sections['market'] = market
     if policy:
         sections['policy'] = policy
-    sections['action'] = list(cards)
     inputs = report['inputs']
     private = {}
     if options.include_note and inputs['business_note']:
@@ -59,12 +62,23 @@ def prepare(report, options):
     if options.include_prices and (inputs['buyer_ceiling'] or inputs['seller_floor']):
         private['pricing'] = {k: inputs[k] for k in ('buyer_ceiling','seller_floor','price_basis','currency')}
         private['pricing']['gap'] = report['pricing']['gap']
+    changed = []
+    if 'business_note' in private:
+        sections['business_fit'] = list(cards)
+        if 'business_note' in report['changes']:
+            changed.append('business_note')
+    if 'pricing' in private:
+        sections['negotiation'] = list(cards)
+        if set(report['changes']).intersection(private['pricing']):
+            changed.append('pricing')
+    sections['action'] = list(cards)
     evidence = {k: dict(label=v['label'], detail=v['detail'],
                         review=[s.get('reviewStatus') for s in v['refs']]) for k,v in cards.items()}
-    return dict(scope=ctx['scope'], evidence=evidence, sections=sections, enterprise=private), cards
+    return dict(scope=ctx['scope'], evidence=evidence, sections=sections, enterprise=private, changed_inputs=changed), cards
 
 
-def validate(output, sections, cards):
+def validate(output, payload, cards):
+    sections = payload['sections']
     def invalid():
         raise HTTPException(502, detail={'code':'MODEL_EVIDENCE_INVALID'})
     if not isinstance(output, dict) or set(output) != set(sections):
@@ -80,7 +94,17 @@ def validate(output, sections, cards):
                 or not isinstance(refs, list) or not 1 <= len(refs) <= 3
                 or any(not isinstance(k, str) or k not in allowed for k in refs)):
             invalid()
+        if name == 'business_fit':
+            anchor = item.get('anchor')
+            note = payload['enterprise']['business_note']
+            if (not isinstance(anchor, str) or not 1 <= len(anchor.strip()) <= 40
+                    or anchor.strip() not in note):
+                invalid()
         result[name] = dict(text=text.strip(), refs=list(dict.fromkeys(refs)))
+    generic = {result[k]['text'] for k in ('summary','action')}
+    for k in ('business_fit','negotiation'):
+        if k in result and result[k]['text'] in generic:
+            invalid()
     used = {k for item in result.values() for k in item['refs']}
     return dict(sections=result, evidence={k:v for k,v in cards.items() if k in used})
 
@@ -120,7 +144,7 @@ def interpret(owner, report, options=None):
     try:
         raw = qa_service.model_json([dict(role='system', content=PROMPT),
             dict(role='user', content=json.dumps(payload, ensure_ascii=False))])
-        result = validate(raw, payload['sections'], cards)
+        result = validate(raw, payload, cards)
         result.update(series=report['series'], version=report['version'], model=config['model'],
                       shared=list(payload['enterprise']), created=datetime.now(timezone.utc).isoformat())
         with engine().begin() as db:

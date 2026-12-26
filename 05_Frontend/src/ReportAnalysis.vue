@@ -5,7 +5,7 @@ import {api} from './api'
 const props=defineProps({report:{type:Object,required:true}})
 const input=props.report.inputs
 const url='/reports/'+props.report.series+'/'+props.report.version+'/analysis'
-const titles={summary:'执行摘要',market:'市场判断',policy:'政策核查',action:'下一步建议'}
+const titles={summary:'执行摘要',market:'市场判断',policy:'政策核查',business_fit:'企业条件与进入策略',negotiation:'报价与谈判安排',action:'下一步建议'}
 const state=ref('loading'), analysis=ref(null), model=ref(''), error=ref('')
 const note=ref(false), prices=ref(false), sending=ref(false)
 let timer, closed=false
@@ -75,7 +75,7 @@ onUnmounted(()=>{closed=true;clearTimeout(timer)})
     <p>将第 {{report.version}} 版的目标市场、商品、业务方式、年度、进口月、资料模式及可引用的指标和政策摘要发送给外部模型 {{model}}。可能产生费用。解读将保存在本版，回看不会再次请求模型。</p>
     <label v-if="input.business_note"><input type="checkbox" v-model="note">同时发送本版企业说明</label>
     <label v-if="input.buyer_ceiling||input.seller_floor"><input type="checkbox" v-model="prices">同时发送本版报价、币种、交付口径及价差</label>
-    <p class="muted">仅使用已保存的内容。若要修改，请先在报告末尾生成新版。</p>
+    <p class="muted">仅发送本版勾选的企业信息及其是否有变化，不发送旧版内容。同一版只生成一次解读，修改条件或发送范围请先生成新版。</p>
     <button type="button" class="confirm" :disabled="sending" @click="check(true)">确认发送并生成 AI 解读</button>
    </details>
   </template>

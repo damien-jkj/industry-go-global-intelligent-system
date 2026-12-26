@@ -122,10 +122,13 @@ async function verify(browser) {
     paidRequests++
     assert.deepEqual(route.request().postDataJSON(),{confirmed:true,include_note:true,include_prices:false})
     return route.fulfill({json:{state:'ready',analysis:{version:2,shared:['business_note'],
-      model:'offline-mock',created:first.created,sections:{summary:{text:'优先核实渠道库存。',refs:['M1']}},
+      model:'offline-mock',created:first.created,sections:{summary:{text:'优先核实渠道库存。',refs:['M1']},business_fit:{text:'先在曼谷核实试销渠道。',refs:['M1']}},
       evidence:{M1:{label:'市场指标',detail:'模拟依据',refs:[Object.values(first.sources)[0]]}}}}})
   })
   const next = await generate()
+  const diff = w.getByRole('region',{name:'本版变化'})
+  await diff.getByText('不再匹配 · 进口增值税期间').waitFor()
+  await diff.getByText(/买方上限比我方底价低 20,000 THB/).waitFor()
   const ai = w.getByRole('region',{name:'AI 解读'})
   await ai.getByText(/查看发送范围/).click()
   assert.equal(await ai.locator('input:checked').count(),0)
@@ -133,8 +136,10 @@ async function verify(browser) {
   await ai.getByLabel('同时发送本版企业说明').check()
   await ai.getByRole('button',{name:'确认发送并生成 AI 解读'}).click()
   await ai.getByText('优先核实渠道库存。').waitFor()
-  await ai.getByText('查看依据 · 市场指标').click()
-  await ai.getByText('模拟依据').waitFor()
+  await ai.getByText('企业条件与进入策略').waitFor()
+  await ai.getByText('先在曼谷核实试销渠道。').waitFor()
+  await ai.getByText('查看依据 · 市场指标').first().click()
+  await ai.getByText('模拟依据').first().waitFor()
   assert.equal(paidRequests,1)
   console.log('PASS simulated AI consent, note opt-in, quoted prices withheld, evidence visible')
   assert(!JSON.stringify(next).includes('61234.56'))
@@ -153,6 +158,7 @@ async function verify(browser) {
   const path = 'reports/'+first.series+'/1'
   const saved = await request(path,'GET',()=>w.getByLabel('查看历史版本').selectOption(first.series+'/1'))
   assert.deepEqual(saved,first)
+  assert.equal(await diff.count(),0)
   await ai.getByText(/当前未启用模型/).waitFor()
   assert.equal(await ai.getByText('模拟依据').count(),0)
   assert.equal(paidRequests,1)

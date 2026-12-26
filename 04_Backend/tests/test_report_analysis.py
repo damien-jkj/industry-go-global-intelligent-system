@@ -15,8 +15,15 @@ def model(monkeypatch):
     def fake(messages):
         payload = json.loads(messages[-1]['content'])
         calls.append(payload)
-        return {name: dict(text='建议核实渠道库存。', refs=[ids[0]])
-                for name,ids in payload['sections'].items()}
+        result = {name: dict(text='建议核实渠道库存。', refs=[ids[0]])
+                  for name,ids in payload['sections'].items()}
+        if 'business_fit' in result:
+            note = payload['enterprise']['business_note']
+            result['business_fit'].update(anchor=note[:20],text=(
+                '先确认维修网点覆盖后再试销。' if '售后' in note else '先核实车队采购周期。'))
+        if 'negotiation' in result:
+            result['negotiation']['text']='先复核运费覆盖范围。'
+        return result
 
     monkeypatch.setattr(qa_service, 'model_json', fake)
     return calls
@@ -95,3 +102,61 @@ def test_invalid_or_timeout_releases_claim(model,monkeypatch,failure):
     monkeypatch.setattr(qa_service,'model_json',fake)
     assert post().json()['state']=='ready'
     assert model[-1]['enterprise']=={'business_note':'售后'}
+
+
+def test_changed_business_constraints_are_opt_in_each_version(model):
+    c = session('enterprise')
+    path, first = create(c,business_note='车队采购，内部代号甲',buyer_ceiling=1234567)
+    ask = lambda path, **kw: c.post(path+'/analysis',json=dict(confirmed=True,**kw)).raise_for_status().json()
+    original = ask(path,include_note=True)
+    params = dict(series=first['series'],base_version=1,business_note='尚无当地售后伙伴')
+    second_path, second = create(c,**params)
+    new = ask(second_path,include_note=True)
+    assert model[-1]['changed_inputs']==['business_note']
+    assert '内部代号甲' not in str(model[-1]) and '1234567' not in str(model[-1])
+    assert first['metrics']==second['metrics'] and first['screening']==second['screening']
+    assert '车队' in original['analysis']['sections']['business_fit']['text']
+    assert '维修' in new['analysis']['sections']['business_fit']['text']
+    assert 'anchor' not in str(new)
+    assert c.get(path+'/analysis').json()==original
+    third_path,_ = create(c,series=first['series'],base_version=2,business_note='转为零售',seller_floor=111111)
+    third = ask(third_path)
+    assert model[-1]['changed_inputs']==[] and not model[-1]['enterprise']
+    assert 'business_fit' not in third['analysis']['sections']
+    assert 'negotiation' not in third['analysis']['sections']
+    assert '转为零售' not in str(model[-1]) and '尚无当地售后伙伴' not in str(model[-1])
+
+
+@pytest.mark.parametrize('bad',['unrelated','repeat'])
+def test_reject_unrelated_or_repeated_business_fit(model,monkeypatch,bad):
+    c = session('enterprise')
+    path,_ = create(c,business_note='仅供车队')
+    fake = qa_service.model_json
+    def wrong(messages):
+        response = fake(messages)
+        if bad=='unrelated':
+            response['business_fit']['anchor']='海外经销商'
+        else:
+            response['business_fit']['text']=response['summary']['text']
+        return response
+    monkeypatch.setattr(qa_service,'model_json',wrong)
+    assert c.post(path+'/analysis',json={'confirmed':True,'include_note':True}).status_code==502
+    assert c.get(path+'/analysis').json()['state']=='available'
+
+
+def test_price_and_policy_impacts_survive_without_model():
+    c = session('enterprise')
+    options = dict(review_mode='explore',import_month='2027-01',price_basis='到店',
+                   buyer_ceiling=490000,seller_floor=510000)
+    _, first = create(c,**options)
+    options.update(series=first['series'],base_version=1,import_month='2027-10',buyer_ceiling=515000)
+    path, second = create(c,**options)
+    assert '不再匹配 · 进口增值税期间' in str(second['impacts'])
+    assert '-20,000 变为 +5,000 THB' in str(second['impacts'])
+    options.update(base_version=2,currency='USD')
+    _, third = create(c,**options)
+    assert '不跨版本比较' in str(third['impacts'])
+    options.update(base_version=3,price_basis='')
+    _, fourth = create(c,**options)
+    assert '价差不再适用' in str(fourth['impacts'])
+    assert c.get(path).json()==second

@@ -112,7 +112,13 @@ function printReport(){window.print()}
     <h1>{{input.country}} · {{products[input.product_type]}}</h1>
     <p>{{input.business}}　·　{{input.market_year}} 年市场数据　·　{{modeNames[input.review_mode]}}　·　{{stamp(report.created)}} 生成</p>
     <p v-if="importing">中国发货　·　计划进口 {{input.import_month||'未定'}}　·　原产地文件{{docs[input.origin_document]}}</p>
-    <p v-if="report.version>1" class="hint">{{status?'与上一版相比，更新了'+status:'与上一版相比，输入与资料未发生变化。'}}</p>
+    <section v-if="report.impacts?.length" class="impacts" aria-label="本版变化">
+     <strong>与第 {{report.version-1}} 版相比</strong>
+     <dl><template v-for="(item,i) in report.impacts" :key="i">
+      <dt>{{item.title}}</dt><dd>{{item.detail}}</dd>
+     </template></dl>
+    </section>
+    <p v-else-if="report.version>1" class="hint">{{status?'与上一版相比，更新了'+status:'与上一版相比，输入与资料未发生变化。'}}</p>
     <div class="lead">
      <strong>{{report.recommendation}}</strong>
      <p>{{report.summary}}</p>
@@ -212,6 +218,10 @@ function printReport(){window.print()}
 .reports details{margin-top:16px}
 .reports summary,.reports a{color:#086885;cursor:pointer}
 .reports .tag{color:#086885;letter-spacing:1px}
+.impacts{margin:18px 0}
+.impacts dl{display:grid;grid-template-columns:minmax(90px,24%) 1fr;margin:8px 0;font-size:14px}
+.impacts dt,.impacts dd{margin:0;border-bottom:1px solid #d4e3ea;padding:8px 10px}
+.impacts dt{background:#edf5f8;font-weight:600}
 .lead{background:#edf7f6;border-left:4px solid #148076;padding:18px 22px;margin:22px 0}
 .lead strong{font-size:18px}
 .reports table{border-collapse:collapse;width:100%;min-width:0;table-layout:fixed}
