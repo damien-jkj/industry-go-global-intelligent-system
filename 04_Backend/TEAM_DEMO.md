@@ -4,7 +4,7 @@
 
 ## 从压缩包开始
 
-若解压时出现 `Illegal byte sequence` 或中文文件名乱码，请在压缩包所在目录用 Python 解压到新文件夹。以下命令使用本轮交付包文件名。已通过 Git 获取代码的组员直接进入仓库根目录。
+若解压时出现 `Illegal byte sequence` 或中文文件名乱码，请在压缩包所在目录用 Python 解压到新文件夹。以下命令以独立复验包为例，其他版本请换成下载的 ZIP 文件名。已通过 Git 获取代码的组员直接进入仓库根目录。
 
 - macOS / Linux 运行 `python3.12 -m zipfile -e yuanhang-demo-1492ec6.zip demo`。
 - Windows PowerShell 运行 `py -3.12 -m zipfile -e yuanhang-demo-1492ec6.zip demo`。

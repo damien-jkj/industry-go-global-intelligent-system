@@ -337,3 +337,19 @@ def test_indonesia_importer_purpose_is_a_reference_not_a_permit():
     assert reading_note(row)
     for change in [dict(version=2),dict(snapshotHash='new'),dict(url='changed'),dict(reviewStatus='已人工复核')]:
         assert not reading_note({**row, **change})
+
+
+def test_advance_classification_distinguishes_filing_from_decision():
+    c = session('enterprise')
+    for i, domain, timing, request, excluded in [
+        (0, 'customs.go.th', '进口前 30 个工作日', '泰文材料', 'PKSI'),
+        (2, 'kemenkeu.go.id', '最长 30 个工作日内作出决定或驳回', 'PKSI', '泰文材料'),
+    ]:
+        result = screen(c, i, import_month=None)
+        guide = result['tariff_history']['verification']
+        advance = guide['advance']
+        assert timing in advance['timing'] and domain in advance['url']
+        assert request in guide['inquiry'] and excluded not in str(guide)
+        assert guide['status'] == 'date_rate_unverified'
+        assert result['eligibility'] is None and result['tariff_rate'] is None
+        assert screen(c, i, review_mode='standard')['tariff_history'] is None

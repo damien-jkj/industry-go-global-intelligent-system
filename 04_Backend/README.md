@@ -32,6 +32,13 @@
 
 ## 从市场扫描到报告证据
 
+### 整车税号未定时如何核价
+
+在探索模式下，以中国发运、一般贸易出口的全新纯电乘用整车为例。打开泰国或印尼报告的「进口关税表对照」，展开「查税率与预归类」。清单可复制给当地进口方，不会自动提交申请。已归档的旧报告保留原清单。
+
+- [泰国海关旧指引](https://www.customs.go.th/list_strc_simple_step.php?active_id=361&fix_active=&ini_content=customs_tariff_classification_01&ini_menu=menu_interest_and_law_160421_01&lang=th&left_menu=menu_customs_tariff_classification_01)提到的 30 个工作日是有进口文件时的提前申请时间。原页面可能跳转，须复核现行办理要求。
+- [印尼 PMK 194/2016 第 3–5 条](https://www.jdih.kemenkeu.go.id/api/download/fulltext/2016/194~PMK.04~2016Per.pdf#page=4)的 30 个工作日从海关收齐申请或补件后起算。PKSI 只处理商品归类，具体原产资格、税率与进口许可各自核对。
+
 ### 印尼进口方用途核对
 
 探索模式下，选择印度尼西亚和一般贸易出口，查看「进口方能否转售」。对照[印尼贸易部第 16/2025 号条例第 7 条](https://peraturan.go.id/files/permendag-no-16-tahun-2025.pdf#page=9)，按经销转售或生产自用核对进口方的 NIB 和进口商类型，另查商品许可。该提示待人工复核，不自动判定进口资格。[法规生效日为 2025 年 8 月 29 日](https://peraturan.bpk.go.id/Details/323106/permendag-no-16-tahun-2025)，当月只提示按日核实。

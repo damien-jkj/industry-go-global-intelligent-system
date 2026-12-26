@@ -7,7 +7,16 @@
     "authority_url": "https://www.customs.go.th/data_files/a48902e107a80bbbfc83d38742957569.pdf#page=6",
     "portal": "泰国海关税则查询入口",
     "portal_url": "https://www.customs.go.th/th/tariff-classification",
-    "instructions": "用八位候选税号和进口日期查询。核对完整品名、附加代码、一般税率和中国—东盟协定待遇。"
+    "instructions": "用八位候选税号和进口日期查询。核对完整品名、附加代码、一般税率和中国—东盟协定待遇。",
+    "advance": {
+      "title": "泰国 · 进口前申请预归类",
+      "timing": "泰国海关旧指引要求，有进口证明文件时至少在进口前 30 个工作日提交申请。无该文件时，指引未列明提前天数。",
+      "prepare": "每种商品单独申请，准备泰文摘要和经确认的佐证文件。旧页面可能跳转，提交前请进口方向海关确认现行表格和期限。",
+      "source": "泰国海关第 17/2561 号公告办理指引（旧页）",
+      "url": "https://www.customs.go.th/list_strc_simple_step.php?active_id=361&fix_active=&ini_content=customs_tariff_classification_01&ini_menu=menu_interest_and_law_160421_01&lang=th&left_menu=menu_customs_tariff_classification_01",
+      "question": "如税号未定，请确认是否需申请预归类、最迟提交日期及所需泰文材料。",
+      "checked_on": "2026-12-27"
+    }
   },
   "印度尼西亚": {
     "event": "一般内销进口按进口申报单（PIB）取得海关登记编号时的商品归类、进口关税及进口环节税率办理。",
@@ -17,6 +26,15 @@
     "authority_url": "https://www.beacukai.go.id/impor-untuk-dipakai",
     "portal": "印尼国家贸易资料库 INTR",
     "portal_url": "https://www.insw.go.id/intr",
-    "instructions": "按八位候选税号查看商品详情，核对适用日期、一般税率和中国—东盟协定税率。另查投资项目批准及期限。"
+    "instructions": "按八位候选税号查看商品详情，核对适用日期、一般税率和中国—东盟协定税率。另查投资项目批准及期限。",
+    "advance": {
+      "title": "印尼 · 申报前申请商品预归类（PKSI）",
+      "timing": "海关收齐申请或补充材料后，最长 30 个工作日内作出决定或驳回。收到补件要求时，须在要求函日期后 14 个工作日内提交。",
+      "prepare": "由具备海关识别号的进口方准备车型图片、目录、规格书等。申请时该商品不得正在办理进口申报，也不得处于相关异议或税务法院上诉程序。",
+      "source": "印尼财政部 PMK 194/2016 第 3–5 条",
+      "url": "https://www.jdih.kemenkeu.go.id/api/download/fulltext/2016/194~PMK.04~2016Per.pdf#page=4",
+      "question": "如税号未定，请确认申报前能否申请 PKSI，并列出缺少的技术材料及预计决定日期。",
+      "checked_on": "2026-12-27"
+    }
   }
 }

@@ -60,7 +60,8 @@ def verification(q, codes):
         f'1. 请按实际车型、座位数、用途及整车配置核对商品归类。候选税号 {candidates}，请说明最终税号及依据。\n'
         f'2. 请注明本次估价采用的日期和适用条件。进口时请凭{guide["evidence"]}复核。\n'
         '3. 请分列一般进口关税税率、中国—东盟协定税率、享惠所需材料及其他税费，附官方依据和有效期。'
-        '若无法确认享惠，请同时提供不享惠方案。'
+        '若无法确认享惠，请同时提供不享惠方案。\n'
+        f'4. {guide["advance"]["question"]}'
     )
     return dict(guide, inquiry=inquiry, candidates=candidates, month=q.import_month,
                 status='date_rate_unverified')
