@@ -50,6 +50,7 @@ INDEX = {
     'ID-DJBC-NIB': ('印度尼西亚',None,'一般贸易出口','进口商登记与海关访问权限',None,None),
     'ID-DJBC-CIF': ('印度尼西亚',None,'一般贸易出口','进口关税估价基础',None,None),
     'ID-DJBC-PIB': ('印度尼西亚',None,'一般贸易出口','进口申报与税率适用时点',None,None),
+    'ID-PM87-BEV': ('印度尼西亚','vehicle','一般贸易出口','纯电整车附加试验','2020-12',None),
     'ID-PM23-TYPE': ('印度尼西亚','vehicle','一般贸易出口','车型试验与车辆证书',None,None),
     'ID-GUIDE-IMPORT': ('印度尼西亚',None,'一般贸易出口','进口单证准备',None,None),
     'ID-GUIDE-CUSTOMS': ('印度尼西亚',None,'一般贸易出口','海关估价风险',None,None),

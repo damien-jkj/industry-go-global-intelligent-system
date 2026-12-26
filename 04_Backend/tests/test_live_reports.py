@@ -40,3 +40,12 @@ def test_scope():
     strict = generate(review_mode='strict')
     assert not strict['sources'] and not strict['screening']['process_guides']
     assert strict['growth'] is None and strict['metrics'][0]['value'] is None
+
+
+def test_id_bev_note_preserved_in_report():
+    c = session('enterprise')
+    report = c.post('/api/reports',json={**base,'country':'印度尼西亚','review_mode':'explore',
+                                         'import_month':'2027-01','currency':'IDR'}).raise_for_status().json()
+    item, = [m for m in report['screening']['matched'] if m['source_id']=='ID-PM87-BEV']
+    assert 'PM 87/2020' in item['note']['locator'] and '电池性能' in item['note']['text']
+    assert report['screening']['tariff_rate'] is None

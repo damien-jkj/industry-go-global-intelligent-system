@@ -177,3 +177,21 @@ def test_pending_change_blocks_only_that_reference(monkeypatch):
     assert not calls
     assert visible() == before - {sid}
     assert sid in ids(screen(c, 2))
+
+
+def test_indonesia_bev_physical_tests_are_vehicle_only():
+    from app.policy_notes import reading_note
+    c = session('enterprise')
+    sid = 'ID-PM87-BEV'
+    car = screen(c, 2)
+    item, = [m for m in car['matched'] if m['source_id'] == sid]
+    assert 'PM 87/2020' in item['note']['locator']
+    assert '充电指示器' in item['note']['text'] and '实验室认可' in item['reason']
+    assert not item['reviewed'] and car['eligibility'] is None
+    row, = [r for r in car['evidence'] if r['id'] == sid]
+    for change in [dict(snapshotHash='changed'),dict(version=2),dict(url='https://example.org')]:
+        assert reading_note({**row, **change}) is None
+    for other in [screen(c), screen(c,1,country='印度尼西亚'), screen(c,2,product='整车散件',product_type='parts',form='CKD'),
+                  screen(c,2,business='当地生产投资'), screen(c,2,import_month='2020-11'),
+                  screen(c,2,review_mode='strict'),screen(c,2,review_mode='standard')]:
+        assert sid not in ids(other)

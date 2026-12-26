@@ -26975,5 +26975,30 @@
       "认证",
       "车型试验"
     ]
+  },
+  {
+    "id": "ID-PM87-BEV",
+    "country": "印度尼西亚",
+    "industry": "新能源汽车",
+    "kind": "业务指引",
+    "title": "纯电乘用车上路前的附加车型试验",
+    "url": "https://jdih.dephub.go.id/peraturan/detail?data=7mIJDui1aRy2JjzK4ZLFWw8QkzbVeiGCB8W2gszWrzOx48gtyujSY0v4TpzFlUPh4O8LN7Y0znvoQ4fTvicLk9q88gj3EjXMIPT4OWDHigDuT672YA1JIoDTd7C5fEZGPGcpK0OcrAIy8qGIPtND9ckvx9",
+    "publisher": "印尼交通部 JDIH",
+    "published": "2020-12-16 公布（第 23 页）",
+    "summary": "拟上路的纯电乘用车须在常规车型试验之外接受附加试验。电池性能可用证书或试验结果佐证，境外实验室须核对认可资质。充电检查包括充电指示器。触电防护和功能安全两项的电压范围为直流超过 60 V 至 1,500 V（含），或交流超过 30 V 至 1,000 V（含）。",
+    "impact": "向车厂索取对应配置的电池性能报告、实验室认可证明和电压参数，核对充电指示器配置。请印尼进口方确认报告能否采信及还需补做哪些试验。",
+    "period": "2026-12-26 查阅，申报前复查修订及适用条件",
+    "scope": "供拟在印尼道路行驶的纯电乘用整车初筛，仅摘录部分项目，不适用于单独出口的电池",
+    "location": "PM 87/2020 第 2、3、8、9 条（第 4–5、8–9 页）",
+    "status": "待人工复核",
+    "curation": "ai",
+    "reviewStatus": "待人工复核",
+    "reviewedAt": null,
+    "delivery": "官方网站原文整理",
+    "topics": [
+      "认证",
+      "车型试验",
+      "电气安全"
+    ]
   }
 ]
