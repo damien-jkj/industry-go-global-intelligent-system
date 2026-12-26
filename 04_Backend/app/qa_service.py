@@ -84,8 +84,22 @@ def retrieve(question,country,industry,rows):
         if score and research_question and r.get('research'):score+=4
         if original.strip() and original.strip() in content:score+=10
         if score:ranked.append((score,r))
+    # Break equal relevance/review ties in favour of annual unit sales, not
+    # registrations, market share, stock or a rounded summary in ten-thousands.
+    sales_question = ('销量' in original or 'sales volume' in original) and not any(
+        term in original for term in ('占比','渗透率','份额','占新车','预测','市占率','market share'))
+    years = set(re.findall(r'20[0-9]{2}', original))
+
+    def sales_coverage(row):
+        if not sales_question:
+            return 0
+        periods = {str(obs.get('period')) for obs in row.get('observations') or []
+                   if obs.get('metric') == '电动乘用车销量' and obs.get('unit') == '辆'
+                   and obs.get('basis') == '统计值' and obs.get('value') is not None}
+        return len(periods & years) if years else len(periods)
+
     ranked.sort(key=lambda p:(-p[0],p[1].get('reviewStatus')!='已人工复核',
-        (p[1].get('aiReview') or {}).get('grade')!='A',p[1]['id']))
+        (p[1].get('aiReview') or {}).get('grade')!='A',-sales_coverage(p[1]),p[1]['id']))
     def select_evidence(pool,limit):
         # A broad market question must not fill every slot with consumer papers.
         # Only requested facets reserve a slot; single-topic research keeps its ranking.
