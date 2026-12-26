@@ -315,3 +315,25 @@ def test_indonesia_cbu_registration_scope():
                   screen(c,2,review_mode='strict'), screen(c,0)]:
         assert key not in ids(other)
         assert '申请 STNK' not in str(other)
+
+
+def test_indonesia_importer_purpose_is_a_reference_not_a_permit():
+    from app.policy_notes import reading_note
+    c = session('enterprise')
+    key = 'ID-TRADE-API-2025'
+    for result in [screen(c,2,import_month='2025-09'), screen(c,1,country='印度尼西亚'),
+                   screen(c,2,form='CKD',product_type='parts',product='整车散件')]:
+        item = next(x for x in result['matched'] if x['source_id'] == key)
+        assert all(k in item['note']['text'] for k in ('API-U','API-P','例外'))
+        assert '有效 NIB' in item['reason'] and not item['reviewed']
+        assert result['eligibility'] is None and result['tariff_rate'] is None
+    for other in [screen(c,0), screen(c,2,business='当地生产投资'),
+                  screen(c,2,review_mode='standard'),screen(c,2,review_mode='strict'),
+                  screen(c,2,import_month='2025-07'),screen(c,2,import_month='2025-08')]:
+        assert key not in ids(other)
+        assert 'API-U' not in str(other['matched'] + other['excluded'])
+    raw = json.loads((Path(__file__).parents[1]/'data/sources.json').read_text())
+    row = dict(next(r for r in raw if r['id'] == key), version=1)
+    assert reading_note(row)
+    for change in [dict(version=2),dict(snapshotHash='new'),dict(url='changed'),dict(reviewStatus='已人工复核')]:
+        assert not reading_note({**row, **change})

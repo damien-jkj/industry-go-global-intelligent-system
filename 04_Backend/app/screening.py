@@ -49,6 +49,7 @@ INDEX = {
     'RD-VAT-807-2026': ('泰国',None,'一般贸易出口','进口增值税期间','2026-10','2027-09'),
     'TH-GUIDE-CUSTOMS': ('泰国',None,'一般贸易出口','海关申报准备',None,None),
     'ID-EV-PMK10-2024': ('印度尼西亚','vehicle','一般贸易出口','历史整车进口激励','2024-02','2025-12'),
+    'ID-TRADE-API-2025': ('印度尼西亚',None,'一般贸易出口','进口方能否转售','2025-08',None),
     'ID-DJBC-NIB': ('印度尼西亚',None,'一般贸易出口','进口商登记与海关访问权限',None,None),
     'ID-DJBC-CIF': ('印度尼西亚',None,'一般贸易出口','进口关税估价基础',None,None),
     'ID-DJBC-PIB': ('印度尼西亚',None,'一般贸易出口','进口申报与税率适用时点',None,None),
@@ -134,13 +135,15 @@ def screen_product(q, rows):
             reason='整车专属条目，不能直接套用到'+PRODUCTS[kind]
         elif business and business!=q.business:
             reason='针对'+business+'，与所选业务方式不同'
+        elif row['id']=='ID-TRADE-API-2025' and month=='2025-08':
+            reason='规定自 2025 年 8 月 29 日起施行，请按实际日期核对当月适用规则'
         elif start and month and month<start:
             reason='计划月份早于条目起始月 '+start
         elif end and month and month>end:
             reason='条目窗口截至 '+end+'，早于计划月份'
         else:
             reason=''
-        if mode == 'explore' and (note := reading_note(row)) and not (reason and note.get('steps')):
+        if mode == 'explore' and (not reason or row['id'] not in {'ID-TRADE-API-2025','ID-POLRI-CBU-2021'}) and (note := reading_note(row)):
             item['note'] = note
         if reason:
             excluded.append(dict(item,reason=reason))

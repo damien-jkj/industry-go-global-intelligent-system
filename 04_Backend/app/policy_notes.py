@@ -44,6 +44,17 @@ ID_CBU_URL = 'https://k3i.korlantas.polri.go.id/api/web/uploads/regulation_doc/P
 
 
 def reading_note(row):
+    if row['id'] == 'ID-TRADE-API-2025':
+        if (row.get('version') != 1 or row.get('snapshotHash')
+                or row.get('url') != 'https://peraturan.go.id/files/permendag-no-16-tahun-2025.pdf#page=9'
+                or row.get('reviewStatus') != '待人工复核'
+                or not all(row.get(k) for k in ('location','summary','scope','impact'))):
+            return None
+        return dict(locator=row['location'], text=row['summary'] + row['scope'],
+                    action=row['impact'], checked_on='2026-12-26',
+                    reference_title='法规状态与修订记录',
+                    reference_url='https://peraturan.bpk.go.id/Details/323106/permendag-no-16-tahun-2025')
+
     if row['id'] == 'ID-POLRI-CBU-2021':
         if (row.get('version') != 1 or row.get('snapshotHash') or row.get('url') != ID_CBU_URL
                 or row.get('reviewStatus') != '待人工复核' or not row.get('registrationSteps')):

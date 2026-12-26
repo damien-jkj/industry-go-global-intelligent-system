@@ -78,6 +78,7 @@ async function check(){
    <p><b v-if="r.note">核查建议　</b>{{r.reason}}</p>
    <small v-if="!r.note">{{result.evidence.find(s=>s.id===r.source_id)?.period}}</small>
    <a :href="r.url" target="_blank" rel="noopener noreferrer">{{result.evidence.find(s=>s.id===r.source_id)?.publisher}} · v{{r.version}} ↗</a>
+   <a v-if="r.note?.reference_url" :href="r.note.reference_url" target="_blank" rel="noopener noreferrer">　{{r.note.reference_title}} ↗</a>
   </article>
   <details v-if="result.excluded.length"><summary>查看排除理由 · {{result.excluded.length}} 条</summary>
    <article v-for="r in result.excluded" :key="r.source_id">
