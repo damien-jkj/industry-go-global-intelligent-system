@@ -261,3 +261,20 @@ def test_origin_checklist_follows_documents_and_country():
         assert table['project_window'] is None and 'revisions' not in table
         assert [r['role'] for r in table['origin_checks']]==['车厂','物流方','进口方']
         assert phrase in table['origin_checks'][-1]['action']
+
+
+def test_acfta_country_filing_guide():
+    c = session('enterprise')
+    th = screen(c,origin_document='unavailable')['tariff_history']['filing']
+    assert '放行前' in th['action'] and '正常税率' in th['action']
+    assert 'deadlines' not in th and 'actions' not in th
+    for state,keyword in [('available','PIB'),('unknown','电子证书'),('unavailable','补交')]:
+        result = screen(c,2,origin_document=state)
+        info = result['tariff_history']['filing']
+        assert keyword in info['action'] and '扫描件不等于' in info['detail']
+        assert [d['days'] for d in info['deadlines']]==[1,3,5]
+        assert 'SPJM' in info['deadlines'][0]['trigger']
+        assert all('SPPB' in d['trigger'] for d in info['deadlines'][1:])
+        assert result['eligibility'] is result['tariff_rate'] is None
+    assert screen(c,2,import_month='2023-04')['tariff_history']['filing'] is None
+    assert screen(c,2,import_month='2023-05')['tariff_history']['filing']['since']=='2023-04-28'

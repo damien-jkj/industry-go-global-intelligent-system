@@ -1,0 +1,32 @@
+{
+  "泰国": {
+    "since": "2022-01-01",
+    "actions": {
+      "unknown": "请泰国进口方先比较申报日税率，并向车厂确认能否在放行前提供本批 Form E。",
+      "available": "请泰国进口方在放行前核对 Form E 是否覆盖本批货物及所申报的协定税目。",
+      "unavailable": "如仍打算申请协定优惠，请泰国进口方在放行前声明享惠意向、先按正常税率缴税，并向海关核实补交程序。"
+    },
+    "detail": "按泰国财政部公告第 3 条第 5 款，如果放行前无法出示 Form E 但拟申请优惠，进口方须先声明意向并按正常税率缴税。报价时不要预扣尚未获准的退款。",
+    "sources": [
+      {"title":"泰国财政部 ACFTA 公告第 3–5 条 · 2021-12-30 公报第 138 卷特别第 320 期（原链接失效）"}
+    ]
+  },
+  "印度尼西亚": {
+    "since": "2023-04-28",
+    "actions": {
+      "unknown": "请印尼进口方先比较申报日税率，并确认使用官方交换的电子证书还是另行提交证明。",
+      "available": "请印尼进口方核对 Form E 是否覆盖本批货物，再核对进口申报单（PIB）上的证书编号、签发日期和优惠代码。",
+      "unavailable": "暂按未享惠情景报价。请印尼进口方在申报前确认能否补交，不能将证明提交时限视为事后申请优惠的宽限期。"
+    },
+    "detail": "仅使用中国—东盟协定时，PMK 171/2020 附件第 45 页列出 PIB 优惠代码 54、Form E 编号和日期。PMK 35/2023 修订了提交程序，以下仅摘录普通进口申报的非 e-Form 情形。官方系统间交换的 e-Form 另行处理，扫描件不等于 e-Form。",
+    "deadlines": [
+      {"route":"红线","trigger":"红线通知（SPJM）","days":1},
+      {"route":"绿线","trigger":"放行批准（SPPB）","days":3},
+      {"route":"海关主要合作伙伴或 AEO","trigger":"放行批准（SPPB）","days":5}
+    ],
+    "sources": [
+      {"title":"PMK 171/2020 · PIB 填报说明","url":"https://jdih.kemenkeu.go.id/api/download/ce854826-7c4a-4bab-984a-2cd737724e93/171~PMK.04~2020Per.pdf#page=45"},
+      {"title":"PMK 35/2023 · 第 2–4 条","url":"https://marunda.beacukai.go.id/peraturan-file/52f701c4-e764-4bd6-b076-f60db35d10f1#page=6"}
+    ]
+  }
+}

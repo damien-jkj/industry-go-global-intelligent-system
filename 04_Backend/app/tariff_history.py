@@ -5,6 +5,7 @@ from pathlib import Path
 DATA = Path(__file__).resolve().parents[1] / 'data'
 TABLES = json.loads((DATA / 'tariff_history.json').read_text('utf8'))
 ORIGIN = json.loads((DATA / 'acfta_vehicle_origin.json').read_text('utf8'))
+FILING = json.loads((DATA / 'acfta_filing.json').read_text('utf8'))
 CODES = {
     '87038097': '轿车（Sedan）',
     '87038098': '其他乘用车（含旅行车、跑车，不含厢式客车）',
@@ -23,11 +24,23 @@ def project_window(month):
             '请核对申报日适用条文、批准函、车型和剩余额度。仅有原产证明不足以享受项目优惠。')
 
 
-def origin_checks(q):
+def filing_guide(q):
+    guide = FILING.get(q.country)
+    if not guide:
+        return None
+    # Suppress the entire transition month when the filing day is unknown.
+    if q.import_month and q.import_month + '-01' < guide['since']:
+        return None
+    return {k: v for k, v in guide.items() if k != 'actions'} | {
+        'action': guide['actions'][q.origin_document],
+    }
+
+
+def origin_checks(q, filing):
     return [
         dict(role='车厂', action='按最终税目核对产品特定规则。若适用区域价值成分法，请提供离岸价、非原产材料价值及最终生产工序所在地。'),
         dict(role='物流方', action='提供全程运输单据。如有中转，说明路线原因、途中未进入当地贸易或消费，以及仅做装卸或保全货物所需操作。'),
-        dict(role='进口方', action={
+        dict(role='进口方', action=filing['action'] if filing else {
             'available':'核对原产证明是否属于中国—东盟协定、是否覆盖本批货物，并确认申报手续。',
             'unknown':'先比较申报日一般税率与协定税率，再确认是否需要向车厂申请原产证明。',
             'unavailable':'先按未享惠情景准备报价，再向进口地海关核实能否补交证明和办理期限。',
@@ -47,7 +60,8 @@ def schedule_comparison(q, kind, mode):
              for code, desc in CODES.items() if q.hs in (None, '870380', code)]
     if not codes:
         return None
-    return dict(table, origin_checks=origin_checks(q), origin_rule=ORIGIN,
+    filing = filing_guide(q)
+    return dict(table, filing=filing, origin_checks=origin_checks(q, filing), origin_rule=ORIGIN,
                 origin_source=ORIGIN['sources'][0]['url'],
                 project_window=project_window(q.import_month) if q.country=='印度尼西亚' else None,
                 country=q.country, codes=codes, checked_on='2026-12-26',
