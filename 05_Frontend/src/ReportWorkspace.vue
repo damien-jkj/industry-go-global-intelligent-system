@@ -1,4 +1,5 @@
 <script setup>
+import RegistrationSteps from './RegistrationSteps.vue'
 import ReportAnalysis from './ReportAnalysis.vue'
 import TariffHistory from './TariffHistory.vue'
 import {computed,ref,onMounted,nextTick} from 'vue'
@@ -145,6 +146,7 @@ function printReport(){window.print()}
     <div v-for="g in screen.matched" :key="g.source_id" class="entry">
      <strong>{{g.topic}} · {{g.reviewed?'原文已人工复核':'待复核线索'}}</strong>
      <p>{{g.note?.text||screen.evidence.find(r=>r.id===g.source_id)?.summary}}</p>
+     <RegistrationSteps v-if="g.note?.steps" :steps="g.note.steps"/>
      <p>{{g.reason}}</p>
      <a :href="g.url" target="_blank" rel="noopener">{{g.note?.locator||g.source_id}} · v{{g.version}} ↗</a>
     <a v-if="g.note?.reference_url" :href="g.note.reference_url" target="_blank" rel="noopener noreferrer">　{{g.note.reference_title}} ↗</a>

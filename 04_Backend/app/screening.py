@@ -53,6 +53,7 @@ INDEX = {
     'ID-DJBC-CIF': ('印度尼西亚',None,'一般贸易出口','进口关税估价基础',None,None),
     'ID-DJBC-PIB': ('印度尼西亚',None,'一般贸易出口','进口申报与税率适用时点',None,None),
     'ID-PM87-BEV': ('印度尼西亚','vehicle','一般贸易出口','纯电整车附加试验','2020-12',None),
+    'ID-POLRI-CBU-2021': ('印度尼西亚','vehicle','一般贸易出口','进口整车首次登记','2021-05',None),
     'ID-PM23-TYPE': ('印度尼西亚','vehicle','一般贸易出口','车型试验与车辆证书',None,None),
     'ID-GUIDE-IMPORT': ('印度尼西亚',None,'一般贸易出口','进口单证准备',None,None),
     'ID-GUIDE-CUSTOMS': ('印度尼西亚',None,'一般贸易出口','海关估价风险',None,None),
@@ -139,7 +140,7 @@ def screen_product(q, rows):
             reason='条目窗口截至 '+end+'，早于计划月份'
         else:
             reason=''
-        if mode == 'explore' and (note := reading_note(row)):
+        if mode == 'explore' and (note := reading_note(row)) and not (reason and note.get('steps')):
             item['note'] = note
         if reason:
             excluded.append(dict(item,reason=reason))

@@ -27029,5 +27029,52 @@
       "https://legal.dlt.go.th/gen2/article/701",
       "https://a.tisi.go.th/t/?n=3026-2563"
     ]
+  },
+  {
+    "id": "ID-POLRI-CBU-2021",
+    "country": "印度尼西亚",
+    "industry": "新能源汽车",
+    "kind": "政策公告",
+    "title": "印尼进口整车首次登记材料与办理顺序（BPKB、STNK）",
+    "url": "https://k3i.korlantas.polri.go.id/api/web/uploads/regulation_doc/PERPOL%20NOMOR%207%20TAHUN%202021%20TENTANG%20REGISTRASI%20DAN%20IDENTIFIKASI%20KENDARAAN%20BERMOTOR.pdf",
+    "publisher": "印尼国家警察（Polri）",
+    "published": "2021-05-05 公布",
+    "summary": "进口整车首次办理车辆所有权证（BPKB）和车辆登记证（STNK）时，均列有进口车型登记凭证、车型试验证书（SUT）、单车车型登记证书（SRUT）及海关进口证明。申请 STNK 还要提交 BPKB 登记凭据。",
+    "scope": "聚焦一般贸易进口的全新整车（CBU）。以下为首次登记材料节选，不代替进口许可、税率或上路资格认定。",
+    "impact": "承诺交付前，请印尼进口方逐车核对车架号和文件，向登记机关确认最新受理要求。车队如用于公共客运，另核对运营或线路许可。",
+    "period": "2021-05-05 起施行，2026-12-26 核对原文",
+    "location": "印尼国家警察第 7/2021 号条例第 18、47 条（第 19–20、41–42 页）",
+    "status": "待人工复核",
+    "curation": "ai",
+    "reviewStatus": "待人工复核",
+    "reviewedAt": null,
+    "delivery": "官方网站原文整理",
+    "topics": [
+      "车辆登记",
+      "车型认证",
+      "进口单证"
+    ],
+    "registrationSteps": [
+      {
+        "stage": "车型文件",
+        "who": "车厂与进口方",
+        "action": "核对印尼工业部的进口车型登记凭证（TPT）、车型试验证书（SUT）和每辆车的 SRUT。"
+      },
+      {
+        "stage": "进口与验车",
+        "who": "进口方",
+        "action": "按车核对发票、车辆识别号（VIN）证明、进口申报文件、海关进口证明、证明真伪核查结果及车辆实物查验结果。"
+      },
+      {
+        "stage": "申请 BPKB",
+        "who": "车主或受托人",
+        "action": "提交申请表、身份证明及相应车辆文件。委托办理时另备授权书与受托人身份证件复印件，保留登记凭据。"
+      },
+      {
+        "stage": "申请 STNK",
+        "who": "车主或受托人",
+        "action": "除共同材料外，附上 BPKB 登记凭据。这里要求的是登记凭据，不能据此推断必须等到 BPKB 正本签发。"
+      }
+    ]
   }
 ]

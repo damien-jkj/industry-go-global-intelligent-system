@@ -293,3 +293,25 @@ def test_date_verification_matches_country_month_and_candidate():
     for status,phrase in [('unknown','情况未定'),('unavailable','无法提供')]:
         guide = screen(c,import_month=None,origin_document=status)['tariff_history']['verification']
         assert '尚未确定' in guide['inquiry'] and phrase in guide['inquiry']
+
+
+def test_indonesia_cbu_registration_scope():
+    from app.policy_notes import reading_note
+    c = session('enterprise')
+    car = screen(c, 2)
+    key = 'ID-POLRI-CBU-2021'
+    note = next(r['note'] for r in car['matched'] if r['source_id'] == key)
+    assert [s['stage'] for s in note['steps']] == ['车型文件', '进口与验车', '申请 BPKB', '申请 STNK']
+    assert 'BPKB 登记凭据' in note['steps'][-1]['action']
+    assert car['eligibility'] is None and car['tariff_rate'] is None
+    raw = json.loads((Path(__file__).parents[1]/'data/sources.json').read_text())
+    row = dict(next(r for r in raw if r['id'] == key), version=1)
+    assert reading_note(row) == note
+    for change in [dict(version=2), dict(url='changed'), dict(snapshotHash='new'), dict(reviewStatus='已人工复核')]:
+        assert not reading_note({**row, **change})
+    for other in [screen(c,1,country='印度尼西亚'), screen(c,2,business='当地生产投资'),
+                  screen(c,2,form='CKD',product_type='parts',product='整车散件'),
+                  screen(c,2,import_month='2021-04'), screen(c,2,review_mode='standard'),
+                  screen(c,2,review_mode='strict'), screen(c,0)]:
+        assert key not in ids(other)
+        assert '申请 STNK' not in str(other)

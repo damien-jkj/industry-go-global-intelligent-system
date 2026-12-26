@@ -1,4 +1,5 @@
 <script setup>
+import RegistrationSteps from './RegistrationSteps.vue'
 import TariffHistory from './TariffHistory.vue'
 import RetailReferences from './RetailReferences.vue'
 import {computed,ref,watch,onBeforeUnmount} from 'vue'
@@ -71,6 +72,7 @@ async function check(){
    <div class="topic"><b>{{r.topic}}</b><span :class="{pending:!r.reviewed}">{{r.reviewed?'原文已人工复核':'待复核线索'}}</span></div>
    <template v-if="r.note">
     <p>{{r.note.text}}</p>
+    <RegistrationSteps v-if="r.note?.steps" :steps="r.note.steps"/>
     <small>{{r.note.locator}} · 核对日期 {{r.note.checked_on}}</small>
    </template>
    <p><b v-if="r.note">核查建议　</b>{{r.reason}}</p>

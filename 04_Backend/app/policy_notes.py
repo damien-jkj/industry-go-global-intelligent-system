@@ -40,7 +40,18 @@ TH_EV_SOURCES = {
 }
 
 
+ID_CBU_URL = 'https://k3i.korlantas.polri.go.id/api/web/uploads/regulation_doc/PERPOL%20NOMOR%207%20TAHUN%202021%20TENTANG%20REGISTRASI%20DAN%20IDENTIFIKASI%20KENDARAAN%20BERMOTOR.pdf'
+
+
 def reading_note(row):
+    if row['id'] == 'ID-POLRI-CBU-2021':
+        if (row.get('version') != 1 or row.get('snapshotHash') or row.get('url') != ID_CBU_URL
+                or row.get('reviewStatus') != '待人工复核' or not row.get('registrationSteps')):
+            return None
+        return dict(locator=row['location'], text='规定自 2021 年 5 月 5 日起施行。' + row['summary'] + row['scope'],
+                    steps=row['registrationSteps'], action=row['impact'], checked_on='2026-12-26',
+                    reference_title='第 47 条 · STNK', reference_url=ID_CBU_URL+'#page=41')
+
     if row['id'] in TH_EV_SOURCES:
         if (row.get('url') != TH_EV_SOURCES[row['id']] or row.get('version') != 1
                 or row.get('snapshotHash') or row.get('reviewStatus') != '待人工复核'):
