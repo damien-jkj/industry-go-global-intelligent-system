@@ -5,7 +5,7 @@ from datetime import date
 from .admission import admit, mode_for
 from .decision_service import valid_metric, comparable_gaps, metric_role
 from .markets import ISO
-from .qa_retrieval import expanded, topics_for, research, retail, price_request
+from .qa_retrieval import MODELS, expanded, topics_for, research, retail, price_request
 from .qa_service import GROUPS, conversation_context, prepare_question, retrieve
 
 from .market_measures import SALES, SHARE, STOCK, POINTS, IMPORTS, UNITS, YEAR, series, display
@@ -70,6 +70,26 @@ def context(body):
 def measurements(records):
     return [dict(obs,source_id=r['id'],role=metric_role(obs)) for r in records
             for obs in r.get('observations') or [] if valid_metric(obs)]
+
+
+def annual_years(q):
+    years={int(y) for y in re.findall(YEAR,q)}
+    for start,end in re.findall(r'('+YEAR+r')\s*年?\s*(?:到|至|[-~—–])\s*('+YEAR+r')',q):
+        a,b=sorted((int(start),int(end)))
+        years.update(range(a,b+1))
+    return sorted(years)
+
+
+def unavailable_breakdown(q):
+    if re.search(r'季度|[一二三四1234]季|q[1-4](?!\d)|[上下]半年|月度|\d+\s*月|[一二三四五六七八九十]+月|[本上下这]个?月|昨天|今天|上周|本周|周度|单日|月销量',q,re.I):
+        return '目前只有全年统计，无法回答指定时段的数量。可改查同一国家的全年数据。'
+    if re.search(r'省份|曼谷|雅加达|清迈|泗水|分省|各市',q):
+        return '目前只有全国统计，无法回答该地区的数据。可改查所在国家的年度指标。'
+    if re.search('|'.join(MODELS.values())+r'|哪.*车型|品牌|卖得最好|排行榜|比亚迪|特斯拉|车型排名|BYD|Tesla|AION|名爵|埃安',q,re.I):
+        return '当前没有分品牌或车型的销量、份额和保有量统计。可查全国年度销量，或单独询问在售车型的公开价格。'
+    if re.search(r'出口额|电池销量|商用车|摩托车',q):
+        return '当前年度统计仅覆盖电动乘用车市场、充电接口及进口额，无法回答该细分问题。'
+    return ''
 
 
 def annual_answer(country,metrics,name,years,trend):
@@ -161,9 +181,9 @@ def quick_answer(body,rows):
     prep['retrieval_steps']=steps
     prep['expanded_terms']=q[len(raw):].strip().split()
     prep['used_history']=used
-    years=sorted({int(y) for y in re.findall(YEAR,q)})
+    years=annual_years(q)
     entry=bool(re.search('出海|值得进入|进入市场|更适合|优先进入|优先考虑|哪个市场|投资机会|市场机会|如何布局|选哪个|哪国好',q))
-    trend=bool(re.search('同比|趋势|增长|变化|增速|近两年|近2年|涨|降',q))
+    trend=bool(re.search('同比|与去年相比|和去年相比|比上年|比去年|趋势|增长|变化|增速|近两年|近2年|涨|降',q))
     needs_gap=bool(re.search(GAP,q,re.I))
     policy=bool(re.search(POLICY,q,re.I))
     requested=intents(q)
@@ -177,11 +197,17 @@ def quick_answer(body,rows):
     if re.search('纯电|BEV|插混|PHEV',q,re.I) and any(n in requested for n in [SALES,SHARE,STOCK]):
         scope_note='未单独筛出指定动力类型。下列乘用车统计合并纯电和插混，仅供市场规模参考。'
     if needs_gap:scope_note='供需差额要用同口径的需求量减去可用供给量。下列销量仅供参考。'
-    if re.search(r'哪.*车型|品牌|卖得最好|排行榜|省份|曼谷|雅加达|季度|月度|\d+月|比亚迪|特斯拉|车型排名|出口额|电池销量|商用车|摩托车',q):
+    # A separate model-price question does not narrow national market statistics.
+    clauses=re.split('[，,。?？;；]',raw)
+    metric_scope=' '.join(c for c in clauses if not price_request(c) or intents(expanded(c)))
+    breakdown=unavailable_breakdown(metric_scope) if requested and not codes else ''
+    if breakdown:
         requested=[]
+        scope_note=''
+        steps.append(dict(country='、'.join(names),topic='细分统计',stage='未匹配',source_id=None))
     if re.search('充电站数量|多少.*充电站|充电站有多少|多少座站',q) and '接口' not in q:
         requested=[name for name in requested if name!=POINTS]
-    answers=[];notes=[];evidence={};comparison=defaultdict(list)
+    answers=[];notes=[breakdown] if breakdown else [];evidence={};comparison=defaultdict(list)
     matched_policy=False
     partial=False
     if len(names)>2 or len(years)>4:
@@ -278,7 +304,7 @@ def quick_answer(body,rows):
                 answers.insert(1,dict(text=f'{year} 年销量同比增速，{first}（{high:+.1%}）高于{second}（{low:+.1%}）。增速受上年基数影响。',source_ids=s+t))
     if entry and SALES in comparison:
         notes.append('初筛时，销量反映成交规模，新车占比反映电动化程度。下一步应在相同价格带对比目标车型的落地成本、当地竞品价格与售后覆盖，再决定进入顺序。')
-    if not price_request(q) and re.search('车型|品牌|比亚迪|特斯拉',q) and not answers:
+    if not breakdown and not price_request(q) and re.search('车型|品牌|比亚迪|特斯拉',q) and not answers:
         notes.append('当前未收录可比较的分品牌、分车型销售排名。请区分经销商交付量与新车注册量，不能用全国销量代替。')
     if re.search('上牌|进口资质|进口商|提交|补交|迟交|申报|Form E|E证',q,re.I) and answers:
         notes.append('办理前核对进口方式、车辆用途及申报当日要求。关联资料只说明需要继续核对的环节。')
@@ -295,7 +321,7 @@ def quick_answer(body,rows):
     prep['topics']=list(dict.fromkeys(prep['topics']+[s['topic'] for s in steps]))
     ids=list(dict.fromkeys(i for item in answers for i in item['source_ids']))
     from .semantic import supplement
-    structured_only=bool(codes or price_request(q) or (answers and comparison and
+    structured_only=bool(breakdown or codes or price_request(q) or (answers and comparison and
                         not policy and not topics_for(q) and not re.search('原因|建议|策略|如何进入|消费者|研究',q)))
     related,engine=([], 'off') if structured_only else supplement(body,raw,names,rows,ids)
     prep['semantic_status']=engine
@@ -303,7 +329,7 @@ def quick_answer(body,rows):
         direct_answers=answers,analogies=[],gaps=list(dict.fromkeys(notes)),evidence=[evidence[i] for i in ids],
         unreviewed_source_ids=[i for i in ids if evidence[i].get('reviewStatus')!='已人工复核'],
         model_used=False,query_preprocessing=prep,markets=names,scope_note=scope_note if answers else '',
-        exact_code=bool(codes),suggest_explore=mode=='standard' and (partial or ((policy or '组装' in q) and not matched_policy)))
+        unsupported_breakdown=bool(breakdown),exact_code=bool(codes),suggest_explore=mode=='standard' and (partial or ((policy or '组装' in q) and not matched_policy)))
 
 
 def focus_evidence(body,rows,ranked):
@@ -347,6 +373,9 @@ def assist(body,rows):
     from .qa_service import answer_question
     quick=quick_answer(body,rows)
     if body.strategy=='lookup':return quick
+    if quick['unsupported_breakdown']:
+        quick['notice']='缺少对应统计口径，未调用模型。'
+        return quick
     if tariff_codes(context(body)[0]):
         quick['notice']='指定税号只展示精确匹配的资料，未调用模型。'
         return quick

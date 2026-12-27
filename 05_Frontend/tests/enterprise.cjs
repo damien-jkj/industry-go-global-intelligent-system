@@ -70,6 +70,14 @@ async function verify(browser) {
   assert.match((await lookup('那印尼呢？')).answer,/115,300/)
   assert.match((await lookup('泰国和印尼哪个更适合出海？')).answer,/22,700/)
   assert.equal(await page.locator('.chat-turn').last().locator('.lookup-table tbody tr').count(),4)
+  for (const [question,expected] of [['泰国2025年MG4销量','分品牌或车型'],['泰国2025年Q1销量','全年统计']]) {
+    const scoped=await lookup(question)
+    assert.equal(scoped.direct_answers.length,0)
+    const turn=page.locator('.chat-turn').last()
+    assert((await turn.innerText()).includes(expected))
+    assert(!(await turn.innerText()).includes('138,000'))
+  }
+  console.log('PASS model and quarter sales cannot return national annual totals')
   const offers=await lookup('泰国MG4和AION UT分别卖多少钱？')
   assert.equal(offers.evidence.length,2)
   assert.equal(await page.locator('.chat-turn').last().locator('.retail-answer tbody tr').count(),4)
@@ -133,12 +141,16 @@ async function verify(browser) {
   assert.equal(await w.locator('textarea').inputValue(),'曼谷通勤市场')
   // Simulate an outdated revision while using the real conflict handler.
   let submitted
-  await page.route('**/api/reports', route => {
+  // The history GET can still be in flight when the editor opens.
+  const stalePost = route => {
+    if (route.request().method() !== 'POST' || submitted) return route.fallback()
     submitted = route.request().postDataJSON()
     return route.continue({postData:JSON.stringify({...submitted,scan_revision:'0'.repeat(64)})})
-  }, {times:1})
+  }
+  await page.route('**/api/reports', stalePost)
   await w.locator('.go').click()
   await w.getByRole('alert').filter({hasText:'市场资料已更新'}).waitFor()
+  await page.unroute('**/api/reports', stalePost)
   assert.match(submitted.scan_revision, /^[a-f0-9]{64}$/)
   const first = await request('reports','POST',()=>w.getByText('保留填写内容，用最新资料生成').click())
   assert.equal(first.version,1)

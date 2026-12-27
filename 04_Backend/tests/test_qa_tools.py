@@ -122,3 +122,24 @@ def test_followup_retains_all_compared_years_in_either_order():
         assert '2025 年 115,300' in result['answer'] and '2024 年 40,000' in result['answer']
         assert '2023' not in result['answer']
         assert '2025' not in ask('那2024年呢？',history=past)['answer']
+
+
+@pytest.mark.parametrize('question,reason',[
+    ('2025年泰国MG4销量','车型'),('2025年海豚卖了多少辆','车型'),
+    ('泰国2025年12 月销量','全年'),('2025年泰国Q1销量','全年'),
+    ('泰国上半年销量','全年'),('昨天卖了多少辆','全年'),
+    ('曼谷销量','全国'),('泰国BYD市占率','品牌'),
+])
+def test_no_national_annual_substitution(question,reason):
+    with patch('app.qa_service.answer_question',side_effect=AssertionError):
+        result=ask(question,strategy='assisted')
+    assert not result['direct_answers'] and not result['model_used']
+    assert any(reason in note for note in result['gaps'])
+
+
+def test_annual_range_and_granularity_followup():
+    assert '138,000' in ask('2024年到2026年销量')['answer']
+    assert '71.6%' in ask('泰国2025年销量和去年相比呢')['answer']
+    assert not ask('那Q1呢？',history=['泰国2025年销量'])['direct_answers']
+    assert '138,000' in ask('2025年泰国全年销量')['answer']
+    assert not ask('2020年至2025年销量')['direct_answers']
