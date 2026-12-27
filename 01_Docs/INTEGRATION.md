@@ -17,7 +17,9 @@ git pull --ff-only origin final_integration
 git log -1 --oneline
 ```
 
-**首次启动**　准备 Python 3.12 和 Node.js 24。以下命令从仓库根目录开始，首次安装需要联网。演示使用临时 SQLite，无需配置 MySQL 或 API 密钥。
+**首次启动推荐 AI 模式**　准备 Python 3.12、Node.js 24 和个人 DeepSeek API Key。在仓库根目录执行下方命令。首次安装需要联网，演示使用临时 SQLite，无需安装 MySQL。
+
+启动器优先读取当前终端的 `DEEPSEEK_API_KEY`，未设置时会提示输入，输入内容不显示。调用按该密钥所属账户计费。只体验本地计算时，去掉最后一行的 `--ai` 即可。
 
 Windows PowerShell
 
@@ -25,7 +27,7 @@ Windows PowerShell
 cd 04_Backend
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.lock.txt
-.\.venv\Scripts\python.exe scripts/team_demo.py --build
+.\.venv\Scripts\python.exe scripts/team_demo.py --build --ai
 ```
 
 macOS / Linux
@@ -34,10 +36,12 @@ macOS / Linux
 cd 04_Backend
 python3.12 -m venv .venv
 .venv/bin/python -m pip install -r requirements.lock.txt
-.venv/bin/python scripts/team_demo.py --build
+.venv/bin/python scripts/team_demo.py --build --ai
 ```
 
-打开 [本机演示页](http://127.0.0.1:8174/)，使用企业演示账号 `enterprise` 和密码 `Demo123!`。更新前端后重新执行带 `--build` 的启动命令。要用自己的 DeepSeek 账户，在启动命令末尾加 `--ai`，按提示输入密钥，调用可能计费。停止前导出需要保存的报告，临时库会随进程退出而清空。
+打开 [本机演示页](http://127.0.0.1:8174/)，使用企业演示账号 `enterprise` 和密码 `Demo123!`。进入“AI 研究助手 → 设置”，在“自动识别问题”下确认回答方式为“智能分析 · DeepSeek”。推荐市场时，确认计费后可在回答末尾核对模型名称。地图查询、品牌统计和基础排名可由本地计算完成。
+
+再次运行时保留 `--ai`，前端没有更新可省略 `--build`。停止前导出需要保存的报告，临时库会随进程退出而清空。
 
 ### 快速验收
 

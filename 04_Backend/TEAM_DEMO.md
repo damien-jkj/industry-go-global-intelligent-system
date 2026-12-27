@@ -2,7 +2,7 @@
 
 使用包含 `04_Backend/scripts/team_demo.py` 的源码包或分支。安装 Python 3.12 与 Node.js 24（含 npm），在仓库根目录打开终端。此入口将前后端放在同一个本机端口，用临时 SQLite 载入资料和年度快照，无须配置 MySQL。正式部署和 MySQL 验收仍按[项目说明](../README.md)执行。
 
-开启 `--ai` 后，AI 研究助手默认使用 DeepSeek。发送问题可能产生费用，请勿输入敏感信息。可以在输入框下方切换到资料直查。
+**推荐按下方命令以 AI 模式启动。** 两个平台的命令均已包含 `--ai`。请准备个人 DeepSeek API Key，调用可能计费，请勿输入敏感信息。没有密钥时可去掉 `--ai`，使用免费本地模式。
 
 ## 从压缩包开始
 
@@ -10,7 +10,7 @@
 
 - macOS / Linux 运行 `python3.12 -m zipfile -e yuanhang-demo.zip demo`。
 - Windows PowerShell 运行 `py -3.12 -m zipfile -e yuanhang-demo.zip demo`。
-- 运行 `cd demo/yuanhang`，确认能看到 `04_Backend` 和 `05_Frontend` 后，执行对应平台的首次运行命令。只想先看报告时，去掉最后一行的 `--ai`，无需提供个人密钥。
+- 运行 `cd demo/yuanhang`，确认能看到 `04_Backend` 和 `05_Frontend` 后，执行对应平台的首次运行命令。
 
 ## Windows PowerShell 首次运行
 
@@ -30,11 +30,11 @@ python3.12 -m venv .venv
 .venv/bin/python scripts/team_demo.py --build --ai
 ```
 
-首次构建需要联网安装前端依赖。以后在 04_Backend 目录重复最后一行，去掉 `--build` 即可。更新前端后重新加上它。端口冲突可加 `--port 8175`。
+首次构建需要联网安装前端依赖。以后在 `04_Backend` 目录重复最后一行，保留 `--ai`，去掉 `--build` 即可。更新前端后重新加上它。端口冲突可加 `--port 8175`。
 
 ## 费用和密钥
 
-- 去掉 `--ai` 可关闭模型，先跑扫描、筛查、报告和版本比较。
+- 登录后打开“AI 研究助手 → 设置”，在“自动识别问题”下查看回答方式。可在“智能分析 · DeepSeek”和“资料直查 · 免费”之间切换。仅切换问答方式不会关闭其他页面的 AI 功能。
 - 使用 `--ai` 时优先读取当前终端的 DEEPSEEK_API_KEY。未设置则在构建完成后隐藏输入。请核对所用账户。启动器不写密钥文件。不要把密钥发到群里、写进前端、提交到 Git 或放进源码包。
 - 每人独立运行，个人账户结算。共用后端的所有用户会共用该服务的密钥。演示服务仅监听本机，不要暴露到公网。
 - 真实调用会向 DeepSeek Flash 发送问题及相关资料，可能计费。日常应用没有验收脚本的调用上限。报告中企业说明与报价需各自授权。双模型资料审核还需要其他服务，本入口不启用。

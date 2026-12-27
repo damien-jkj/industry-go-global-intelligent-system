@@ -6,7 +6,7 @@
 
 [快速启动](#快速启动) · [模型配置](#模型配置) · [数据库与数据发布](#数据库与数据发布) · [测试与排错](#测试与排错) · [提交到-github](#提交到-github)
 
-整合分支的功能、依赖更新与验收路径见[整合与交接说明](01_Docs/INTEGRATION.md)。组员首次运行可按[本机启动说明](04_Backend/TEAM_DEMO.md)使用临时 SQLite。默认无需密钥，关闭后数据清空。长期保存研究结果请按下方 MySQL 流程配置。
+整合分支的功能、依赖更新与验收路径见[整合与交接说明](01_Docs/INTEGRATION.md)。组员首次运行推荐按[本机启动说明](04_Backend/TEAM_DEMO.md)使用 **AI 模式**。启动命令已包含 `--build --ai`，请使用自己的 DeepSeek API Key，调用可能计费。演示库退出后清空，长期保存研究结果请使用 MySQL。
 
 ## 答辩速览
 
@@ -99,7 +99,9 @@ flowchart LR
 
 ## 快速启动
 
-以下以 Windows PowerShell 为例，从克隆后的项目根目录开始。用两个终端分别运行后端和前端。先完成无模型启动，验证登录与资料读取，再按需启用付费服务。
+**组员演示（推荐）**　按 [Windows 和 macOS / Linux 启动步骤](04_Backend/TEAM_DEMO.md)配置环境，使用 `--ai` 启动，在浏览器打开 [本机演示页](http://127.0.0.1:8174/)。免费本地模式只需去掉 `--ai`。
+
+**长期开发（MySQL）**　以下以 Windows PowerShell 为例，从仓库根目录开始。用两个终端分别运行后端和前端。推荐在终端 A 输入个人 DeepSeek 密钥，调用按个人账户计费。留空则关闭模型。
 
 | 软件 | 本地开发参考 | 说明 |
 | --- | --- | --- |
@@ -139,7 +141,11 @@ $env:MYSQL_DATABASE = 'go_global'
 $env:MYSQL_USER = 'go_global'
 $env:MYSQL_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'MySQL 密码' -AsSecureString)).Password
 $env:APP_DEMO_ACCOUNTS = '1'
-$env:LLM_ENABLED = '0'
+Remove-Item Env:QA_DEEPSEEK_API_KEY -ErrorAction SilentlyContinue
+$env:LLM_BASE_URL = 'https://api.deepseek.com'
+$env:LLM_MODEL = 'deepseek-flash'
+$env:DEEPSEEK_API_KEY = [System.Net.NetworkCredential]::new('', (Read-Host '个人 DeepSeek Key（推荐，留空关闭模型）' -AsSecureString)).Password
+$env:LLM_ENABLED = if ([string]::IsNullOrWhiteSpace($env:DEEPSEEK_API_KEY)) { '0' } else { '1' }
 $env:TRUST_V5 = '0'
 Remove-Item Env:APP_TEST_SQLITE_URL -ErrorAction SilentlyContinue
 
@@ -186,14 +192,9 @@ Invoke-RestMethod 'http://127.0.0.1:8000/api/health'
 
 ## 模型配置
 
-在终端 A 停止 Uvicorn 后执行以下命令，再用上面的命令启动。仅使用国别问答时，可保持 `LLM_ENABLED=0`，单独为后端设置 `QA_DEEPSEEK_API_KEY`。此模式下市场推荐使用本地评分，报告不调用模型。需要贸易模型解读、国别研判和报告解读时使用下面的完整配置。模型名和服务地址是项目代码中的默认值，请按账户实际开通的模型和区域调整。
+按上面的 MySQL 步骤输入个人密钥后即可使用普通问答、市场排名解读和 AI 报告撰写。需要更换密钥时，停止 Uvicorn，在终端 A 重新执行第 2 步的环境配置与启动命令。
 
-```powershell
-$env:LLM_ENABLED = '1'
-$env:LLM_BASE_URL = 'https://api.deepseek.com'
-$env:LLM_MODEL = 'deepseek-flash'
-$env:DEEPSEEK_API_KEY = [System.Net.NetworkCredential]::new('', (Read-Host 'DeepSeek Key' -AsSecureString)).Password
-```
+如果只开放普通问答，可改用 `LLM_ENABLED=0` 和单独的 `QA_DEEPSEEK_API_KEY`。此时市场推荐只显示本地排名，无法使用 AI 报告撰写。仅设置问答密钥不会启用完整 AI 模式。
 
 双模型论文审核还需要设置以下变量。
 
