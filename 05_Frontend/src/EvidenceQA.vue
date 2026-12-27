@@ -8,7 +8,7 @@ import LookupRetail from './LookupRetail.vue'
 import EvidenceMode from './EvidenceMode.vue'
 import {reviewLabel} from './reviewLabels'
 import {computed,nextTick,onBeforeUnmount,onMounted,ref,shallowRef} from 'vue'
-import {ArrowUp,BookOpen,Check,ChevronDown,Copy,MessageSquare,Plus,RefreshCw,Search,Square,Sparkles,X} from 'lucide-vue-next'
+import {SlidersHorizontal,ArrowUp,BookOpen,Check,ChevronDown,Copy,MessageSquare,Plus,RefreshCw,Search,Square,Sparkles,X} from 'lucide-vue-next'
 import {countryNames} from './countries'
 import {api,askQuestion} from './api'
 import ResearchDetails from './ResearchDetails.vue'
@@ -20,6 +20,9 @@ const uid=()=>`${Date.now()}-${++sequence}`
 const makeChat=(country='泰国',industry='新能源汽车',reviewMode='standard')=>({id:uid(),country,industry,reviewMode,title:'新对话',draft:'',turns:[]})
 const chats=ref([makeChat()]),activeId=ref(chats.value[0].id),request=shallowRef(null),status=ref(null),feed=ref(null),input=ref(null),copied=ref(''),showHistory=ref(false)
 const current=computed(()=>chats.value.find(c=>c.id===activeId.value)),busy=computed(()=>!!request.value)
+const settingsOpen=ref(false)
+const settingsButton=ref(null)
+const topicNames={trade:'全球进口数据',registration:'英马品牌注册量',advice:'市场排名解读'}
 const topic=computed(()=>current.value.local||'')
 const tradeAI=computed(()=>status.value?.enabled&&status.value?.key_configured)
 function selectTopic(value){
@@ -32,6 +35,7 @@ function selectTopic(value){
 }
 function takeRequest(){
  if(!w.request||busy.value)return
+ settingsOpen.value=false
  const {text,study,local}=w.request
  newChat()
  const country=countryNames.filter(c=>text.includes(c)).sort((a,b)=>b.length-a.length)[0]||(text.includes('印尼')?'印度尼西亚':current.value.country)
@@ -145,6 +149,7 @@ async function run(chat,turn,index){
  finally{if(request.value===active){request.value=null;scrollToTurn(turn.id);nextTick(()=>input.value?.focus({preventScroll:true}))}}
 }
 function submit(){const chat=current.value,q=chat.draft.trim();if(!q||busy.value||checking.value)return
+ settingsOpen.value=false
  const local=routeQuestion(q,chat.country,chat.turns.at(-1)?.local,topic.value)
  const rankingOnly=local==='advice'&&(!tradeAI.value||!preferAI.value)
  if(local==='advice'&&!rankingOnly&&!window.confirm('将问题和贸易评估资料发送至模型，需求解析与研判可能分别计费。继续吗？'))return
@@ -170,7 +175,7 @@ onMounted(check);onBeforeUnmount(stop)
 <template>
 <section class="evidence-chat" aria-label="智能问答对话工作区">
  <button v-if="showHistory" class="chat-history-backdrop" aria-label="关闭对话列表" @click="showHistory=false"/><aside id="qa-conversation-list" class="chat-history" :class="{open:showHistory}" @keydown.esc="showHistory=false"><div class="history-heading"><strong>最近对话</strong><button class="chat-icon" aria-label="收起对话列表" @click="showHistory=false"><X :size="18"/></button></div>
-  <button class="new-chat" :disabled="busy" @click="newChat()"><Plus :size="17"/>新建对话</button>
+  <button class="new-chat" :disabled="busy" @click="settingsOpen=false;newChat()"><Plus :size="17"/>新建对话</button>
   <p class="history-label">本次会话</p>
   <nav aria-label="最近对话"><button v-for="chat in chats" :key="chat.id" :class="{active:chat.id===activeId}" :disabled="busy" @click="switchChat(chat.id)"><MessageSquare :size="15"/><span>{{chat.title}}</span></button></nav>
   <div class="history-note"><BookOpen :size="17"/><p>结论有据，来源可查。</p><small>对话仅在当前页面保存。刷新或退出后清除。</small></div>
@@ -178,25 +183,38 @@ onMounted(check);onBeforeUnmount(stop)
  <div class="chat-main">
   <header class="chat-header">
    <div class="chat-brand"><button class="history-toggle" aria-label="展开对话列表" :aria-expanded="showHistory" aria-controls="qa-conversation-list" title="最近对话" @click="showHistory=!showHistory"><MessageSquare :size="19"/></button><strong>AI 研究助手</strong></div>
-   <div class="chat-scope" title="切换国家、行业或复核范围会开启新对话">
-   <select class="qa-topic" aria-label="问题类型" :value="topic" @change="selectTopic($event.target.value)" :disabled="busy">
+   <div class="active-scope">
+   <button v-if="topic" @click="settingsOpen=!settingsOpen">{{topicNames[topic]}}</button>
+   <el-select v-else filterable :model-value="current.country"  aria-label="问答目标国家" :disabled="busy" @update:model-value="v=>changeScope('country',v)"><el-option v-for="c in countryNames" :key="c" :label="c" :value="c"/></el-select>
+   <button ref="settingsButton" aria-controls="qa-settings" :aria-expanded="settingsOpen" class="settings-button" @click="settingsOpen=!settingsOpen"><SlidersHorizontal :size="16"/>设置</button>
+   </div>
+   <div id="qa-settings" v-show="settingsOpen" class="chat-scope" @keydown.esc="settingsOpen=false;settingsButton.focus()">
+   <label for="qa-route">问题类型</label>
+   <select id="qa-route" class="qa-topic" aria-label="问题类型" :value="topic" @change="selectTopic($event.target.value)" :disabled="busy">
     <option value="">自动识别问题</option><option value="trade">全球进口数据</option>
     <option value="registration">英马品牌注册量</option><option value="advice">市场排名解读</option>
    </select>
    <template v-if="!topic">
-   <el-select filterable :model-value="current.country"  aria-label="问答目标国家" :disabled="busy" @update:model-value="v=>changeScope('country',v)"><el-option v-for="c in countryNames" :key="c" :label="c" :value="c"/></el-select>
+   <label v-if="canAnalyze">回答方式
+    <select v-model="preferAI" aria-label="回答方式" :disabled="busy||checking">
+     <option :value="true">智能分析 · DeepSeek</option>
+     <option :value="false">资料直查 · 免费</option>
+    </select>
+   </label>
+   <label v-if="canAnalyze&&preferAI"><input type="checkbox" v-model="planning" :disabled="busy">复杂问题智能补查</label>
    <EvidenceMode :model-value="current.reviewMode" :disabled="busy" @update:model-value="v=>changeScope('reviewMode',v)"/>
    <label v-if="status?.semantic_available" class="semantic-toggle" title="只查当前资料范围，按语义和关键词补充阅读线索，不调用付费模型">
     <input v-model="semantic" type="checkbox" :disabled="busy">语义补查
    </label>
-   <span class="connection-state" :class="{ready:canAnalyze}"><i/>{{checking?'正在读取服务状态':canAnalyze?(preferAI?'DeepSeek 智能分析':'资料直查'):status?'资料直查 · 模型未启用':'状态读取失败 · 资料直查'}}</span>
+   <small v-if="canAnalyze&&preferAI">每次提问最多调用 {{planning?2:1}} 次模型，最多发送最近三轮对话。</small>
+   <span class="connection-state"  :class="{ready:canAnalyze}"><i/>{{checking?'正在读取服务状态':canAnalyze?(preferAI?'DeepSeek 智能分析':'资料直查'):status?'资料直查 · 模型未启用':'状态读取失败 · 资料直查'}}</span>
    </template>
-   <span v-else>{{topic==='advice'?'贸易机会评估':'本地数据 · 免费'}}</span>
+   <span v-else>选择“自动识别问题”可恢复国别问答。</span>
   </div>
-   <div class="chat-header-actions"><button class="chat-icon" :disabled="busy" title="刷新模型状态" aria-label="刷新模型状态" @click="check"><RefreshCw :size="16"/></button><button class="mobile-new chat-icon" :disabled="busy" aria-label="新建对话" @click="newChat()"><Plus :size="19"/></button></div>
+   <div class="chat-header-actions"><button class="chat-icon" :disabled="busy" title="刷新模型状态" aria-label="刷新模型状态" @click="check"><RefreshCw :size="16"/></button><button class="mobile-new chat-icon" :disabled="busy" aria-label="新建对话" @click="settingsOpen=false;newChat()"><Plus :size="19"/></button></div>
   </header>
   <div ref="feed" class="chat-feed" role="log" aria-label="对话消息" :aria-busy="busy">
-   <div v-if="!current.turns.length" class="chat-welcome"><div class="welcome-symbol"><Sparkles :size="28"/></div><p>从已入库资料中查找依据</p><h1>想了解哪个市场？</h1><span>{{topic?'贸易与注册数据':current.country}} · {{current.industry}}</span><div class="chat-suggestions"><button v-for="q in examples" :key="q" @click="suggest(q)">{{q}}<ArrowUp :size="16"/></button></div></div>
+   <div v-if="!current.turns.length" class="chat-welcome"><div class="welcome-symbol"><Sparkles :size="28"/></div><p>有依据地探索新市场</p><h1>今天想研究什么？</h1><span>{{topic?topicNames[topic]:'可在问题中写明国家或地区'}} · {{current.industry}}</span><div class="chat-suggestions"><button v-for="q in examples" :key="q" @click="suggest(q)">{{q}}<ArrowUp :size="16"/></button></div></div>
    <div v-else class="chat-transcript">
     <article v-for="(turn,index) in current.turns" :key="turn.id" :data-turn-id="turn.id" class="chat-turn">
      <div class="chat-user"><span class="chat-sr">你：</span><p>{{turn.question}}<small v-if="turn.strategy==='assisted'"> · 智能分析模式</small></p></div>
@@ -297,14 +315,7 @@ onMounted(check);onBeforeUnmount(stop)
   </div>
   <div class="chat-composer-wrap"><form class="chat-composer" @submit.prevent="submit"><label class="chat-sr" for="chat-question">输入出海问题</label><textarea id="chat-question" ref="input" v-model="current.draft" rows="1" :maxlength="topic==='advice'?500:2000" placeholder="向远航提问，或继续追问…" :disabled="busy" @input="resizeInput" @keydown="onKey"/><div class="composer-bottom"><span>{{busy?'正在生成回答…':'Enter 发送 · Shift + Enter 换行'}}</span><button v-if="busy" type="button" class="chat-send chat-stop" aria-label="停止等待" title="停止等待本次回答" @click="stop"><Square :size="16" fill="currentColor"/></button><button v-else type="submit" class="chat-send" :disabled="checking||!current.draft.trim()" aria-label="发送消息"><ArrowUp :size="19"/></button></div></form><div class="chat-footnote">
    <template v-if="!topic">
-   <label v-if="canAnalyze">回答方式
-    <select v-model="preferAI" aria-label="回答方式" :disabled="busy||checking">
-     <option :value="true">智能分析 · DeepSeek</option>
-     <option :value="false">资料直查 · 免费</option>
-    </select>
-   </label>
-   <label v-if="canAnalyze&&preferAI"><input type="checkbox" v-model="planning" :disabled="busy">复杂问题智能补查</label>
-   {{checking?'正在检查模型配置…':canAnalyze&&preferAI?(planning?'每次最多两次请求。':'每次最多一次请求。')+'问题、最近三轮对话及匹配资料可能发送至 DeepSeek 并计费，请勿填写敏感信息。':'仅查本地资料，不调用付费模型。'}}
+   {{checking?'正在检查模型配置…':canAnalyze&&preferAI?'问题、近期对话及匹配资料可能发送至 DeepSeek 并计费，请勿输入敏感信息。':'资料直查 · 不调用付费模型'}}
    </template>
    <span v-else-if="topic==='advice'">
     <template v-if="current.study">沿用 {{current.study.plan.year}} 年 · {{current.study.plan.region}} · {{current.study.plan.profile}}偏好。</template>
@@ -497,6 +508,13 @@ onMounted(check);onBeforeUnmount(stop)
 .month-grid small{margin:0}.registration-data a{font-size:12px;display:inline-block;margin-right:12px}
 .chat-footnote{color:#486173;font-size:12px}
 .chat-footnote select{padding:5px 8px;margin:0 8px 0 4px;color:#125571;border:1px solid #b9d1de;background:white;border-radius:6px}
+.active-scope{display:flex;align-items:center;justify-self:end;gap:12px}
+.active-scope :deep(.el-select){width:132px}
+.active-scope button{display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid #d9e4ea;background:white;color:#35566b;border-radius:8px;font:inherit;cursor:pointer}
+.active-scope button[aria-expanded=true]{background:#eaf5f9;color:#076984}
+.chat-main #qa-settings{font-size:13px;color:#405e70;padding:14px 0 0;border-top:1px solid #e4edf2;gap:12px}
+#qa-settings label{display:flex;gap:6px;align-items:center}
+#qa-settings select{font:inherit;padding:7px;border:1px solid #ccdae2;border-radius:7px;color:#175773;background:white}
 .chat-main .chat-header{display:grid;grid-template-columns:auto 1fr auto;gap:10px 18px;min-height:unset;height:auto}
 .chat-main .chat-scope{grid-row:2;grid-column:1/-1;flex-wrap:wrap;margin:0;justify-content:flex-start}
 .chat-main .chat-header-actions{grid-row:1;grid-column:3}

@@ -88,6 +88,7 @@ async function verify(browser){
  await page.getByLabel('发送消息').click()
  await page.locator('.chat-answer-footer').waitFor()
  await page.getByText('生成研究报告 →',{exact:true}).waitFor()
+ await page.getByRole('button',{name:'设置',exact:true}).click()
  await type.selectOption('')
  await page.fill('#chat-question','英国 2025 年纯电车型排名')
  await page.getByLabel('发送消息').click()

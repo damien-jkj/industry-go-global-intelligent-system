@@ -70,6 +70,10 @@ async function verify(browser) {
     return answer
   }
   const mode=page.getByLabel('回答方式',{exact:true})
+  const settings=page.getByRole('button',{name:'设置',exact:true})
+  await settings.waitFor()
+  assert.equal(await mode.isVisible(),false)
+  await settings.click()
   await mode.waitFor()
   assert.equal(await mode.inputValue(),'true')
   const strategies=[]
@@ -77,6 +81,7 @@ async function verify(browser) {
   page.on('request',observe)
   const fallback=await lookup('近两年市场规模和销量趋势如何？')
   assert.match(fallback.notice,/未配置/)
+  await settings.click()
   await mode.selectOption('false')
   await lookup('泰国2025年销量')
   page.off('request',observe)
