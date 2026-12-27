@@ -205,6 +205,8 @@ def quick_answer(body,rows):
     needs_gap=bool(re.search(GAP,q,re.I))
     policy=bool(re.search(POLICY,q,re.I))
     requested=intents(q)
+    if entry and not policy and requested and not needs_gap and SALES not in requested:
+        requested.append(SALES)
     if entry and not requested and not policy:
         requested=[SALES,SHARE]
         trend=True
@@ -435,6 +437,11 @@ def assist(body,rows):
     if quick['markets']!=[body.country]:
         quick['notice']='已按问题中的市场直查。跨市场对比使用资料直查，可选择单一市场继续研判。'
         return quick
+    from .qa_planner import expand
+    plan=expand(body,rows,quick,quick_answer)
+    if plan:
+        quick['query_preprocessing']['plan']=plan
+        quick['model_attempted']=True
     try:
         bundle=EvidenceBundle.from_lookup(quick,body)
         annual=list(bundle.annual)
@@ -443,6 +450,9 @@ def assist(body,rows):
             quick['model_attempted']=True
             quick['notice']='模型未提供可引用的直接回答，保留资料直查结果。'
             return quick
+        if plan:
+            usage=result.get('model_usage',{})
+            result['model_usage']={k:usage.get(k,0)+plan['usage'].get(k,0) for k in usage.keys()|plan['usage'].keys()}
         result['markets']=quick['markets']
         if any(item.get('retail') for item in quick['direct_answers']):
             result['direct_answers'].extend(item for item in quick['direct_answers'] if item.get('retail'))

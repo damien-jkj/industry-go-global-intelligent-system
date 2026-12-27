@@ -64,14 +64,19 @@ class EvidenceBundle:
                 raise ValueError('unsupported annual claim')
             # Check explicit year/value pairs when exactly one year is stated in a clause.
             for clause in re.split(r'[，。；;]',text):
-                dates=set(re.findall(r'(?<!\d)(20\d\d)\s*年',clause))
-                if len(dates)!=1:
+                # Compare an explicit number paired with a year, not the entire
+                # clause. In “较2024年80,400辆同比+71.6%” the rate is for 2025.
+                clause=re.split(r'同比|较上年|比上年|增长|增幅|下降|提高|提升|回落|变化|相比',clause)[0]
+                dates=set(re.findall(r'(?<!\d)(20\d\d)(?!\d)',clause))
+                if len(dates)!=1 or re.search('较|相比|对比|相较|比起|上年|去年|前一年|从|至|升至|降至',clause):
                     continue
                 year=int(next(iter(dates)))
                 pairs=[v['amount'] for item in self.annual if set(item['source_ids']) & set(ids)
                        for v in item['measurement']['values'] if v['year']==year]
                 changes=[item['measurement']['change'] for item in self.annual
                          if set(item['source_ids']) & set(ids) and item['measurement']['change'].startswith(str(year))]
+                if not re.search(r'20\d{2}\s*年',clause):
+                    continue
                 if tokens(clause)-tokens(' '.join([str(year),*pairs,*changes])):
                     raise ValueError('annual value assigned to the wrong year')
         for item in response['direct_answers']:

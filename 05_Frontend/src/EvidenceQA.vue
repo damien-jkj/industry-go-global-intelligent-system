@@ -21,7 +21,7 @@ const examples=computed(()=>[
  current.value.country==='泰国'?'MG4 和 AION UT 分别卖多少钱？':current.value.country==='印度尼西亚'?'比亚迪海豚各版本的售价是多少？':'公共充电接口有多少？',
  current.value.reviewMode==='explore'?'整车如何上牌？需要哪些检测？':'供需缺口有多大？'
 ])
-const semantic=ref(true), preferAI=ref(true), checking=ref(true)
+const planning=ref(true), semantic=ref(true), preferAI=ref(true), checking=ref(true)
 const canAnalyze=computed(()=>status.value?.qa_available)
 function explore(turn){
  if(busy.value)return
@@ -65,11 +65,11 @@ function answerText(result,includeReading=false){return [result.notice,result.sc
 function historyBefore(chat,index){return chat.turns.slice(0,index).filter(t=>t.state==='done').slice(-3).flatMap(t=>[{role:'user',content:t.question.slice(0,2000)},{role:'assistant',content:answerText(t.result).slice(0,2000)||'本轮没有足够依据形成结论。'}])}
 async function run(chat,turn,index){
  const active={controller:new AbortController(),chat,turn};request.value=active;turn.state='pending';turn.error='';scrollBottom()
- try{const {data}=await askQuestion({semantic:!!status.value?.semantic_available && semantic.value,strategy:turn.strategy||'lookup',review_mode:chat.reviewMode,country:turn.country||chat.country,industry:chat.industry,question:turn.question,history:historyBefore(chat,index)},{signal:active.controller.signal});if(request.value===active){turn.result=data;turn.state='done'}}
+ try{const {data}=await askQuestion({planning:!!turn.planning,semantic:!!status.value?.semantic_available && semantic.value,strategy:turn.strategy||'lookup',review_mode:chat.reviewMode,country:turn.country||chat.country,industry:chat.industry,question:turn.question,history:historyBefore(chat,index)},{signal:active.controller.signal,timeout:turn.planning?155000:135000});if(request.value===active){turn.result=data;turn.state='done'}}
  catch(e){if(request.value!==active)return;turn.state='error';const detail=e.response?.data?.detail;turn.error=e.response?.status===401?'登录已失效，请重新登录。':errorMessages[detail?.code]||(e.code==='ECONNABORTED'?'等待回答超时，请检查后端后重试。':!e.response?'无法连接后端，请确认服务正在运行。':'回答生成失败，请稍后重试。');if(detail?.request_id)turn.error+=` 错误编号：${detail.request_id}`}
  finally{if(request.value===active){request.value=null;scrollToTurn(turn.id);nextTick(()=>input.value?.focus({preventScroll:true}))}}
 }
-function submit(){const chat=current.value,q=chat.draft.trim();if(!q||busy.value||checking.value)return;const turn={id:uid(),question:q,strategy:canAnalyze.value&&preferAI.value?'assisted':'lookup',state:'pending',result:null,error:''};chat.turns.push(turn);if(chat.turns.length===1)chat.title=q.slice(0,28);chat.draft='';resizeInput();run(chat,turn,chat.turns.length-1)}
+function submit(){const chat=current.value,q=chat.draft.trim();if(!q||busy.value||checking.value)return;const turn={id:uid(),question:q,planning:!!(canAnalyze.value&&preferAI.value&&planning.value),strategy:canAnalyze.value&&preferAI.value?'assisted':'lookup',state:'pending',result:null,error:''};chat.turns.push(turn);if(chat.turns.length===1)chat.title=q.slice(0,28);chat.draft='';resizeInput();run(chat,turn,chat.turns.length-1)}
 function retry(turn){if(busy.value)return;if(turn.strategy==='assisted'&&!window.confirm('重新请求 DeepSeek 可能产生 API 费用，继续吗？'))return;run(current.value,turn,turn.contextEnd??current.value.turns.indexOf(turn))}
 function stop(){const active=request.value;if(!active)return;request.value=null;active.turn.state='cancelled';active.controller.abort();scrollBottom()}
 function onKey(e){if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();submit()}}
@@ -168,6 +168,7 @@ onMounted(check);onBeforeUnmount(stop)
        <details v-if="turn.result.query_preprocessing" class="chat-detail chat-preprocessing"><summary><Search :size="14"/>检索过程 <span>本地资料库</span><ChevronDown :size="14"/></summary>
         <p v-if="turn.result.query_preprocessing.semantic_status==='hybrid'">本地语义补查 · 新增 {{turn.result.related?.length||0}} 条阅读线索</p>
         <p v-if="turn.result.query_preprocessing.expanded_terms?.length">补充检索词　{{turn.result.query_preprocessing.expanded_terms.join('、')}}</p>
+        <p v-if="turn.result.query_preprocessing.plan">智能补查 · {{turn.result.query_preprocessing.plan.status==='failed'?'规划未完成，沿用本地检索':turn.result.query_preprocessing.plan.added.join('、')||'没有新增依据'}}</p>
         <ol v-if="turn.result.query_preprocessing.retrieval_steps?.length" class="retrieval-steps">
          <li v-for="(step,n) in turn.result.query_preprocessing.retrieval_steps" :key="n">
           <span>{{step.country}} · {{step.topic}}</span>
@@ -196,7 +197,8 @@ onMounted(check);onBeforeUnmount(stop)
      <option :value="false">资料直查 · 免费</option>
     </select>
    </label>
-   {{checking?'正在检查模型配置…':canAnalyze&&preferAI?'发送时将问题、最多三轮对话及匹配资料交给 DeepSeek，可能产生费用。请勿输入敏感信息。':'仅查本地资料，不调用付费模型。'}}
+   <label v-if="canAnalyze&&preferAI"><input type="checkbox" v-model="planning" :disabled="busy">复杂问题智能补查</label>
+   {{checking?'正在检查模型配置…':canAnalyze&&preferAI?(planning?'每次最多两次请求。':'每次最多一次请求。')+'问题、最近三轮对话及匹配资料可能发送至 DeepSeek 并计费，请勿填写敏感信息。':'仅查本地资料，不调用付费模型。'}}
   </div></div>
  </div>
 </section>
