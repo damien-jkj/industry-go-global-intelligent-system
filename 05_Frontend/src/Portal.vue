@@ -1,12 +1,12 @@
 <script setup>
 import {setupWorkspace} from './workspace'
 import OpportunityStudy from './OpportunityStudy.vue'
-import {ref,computed} from 'vue'
+import {ref,computed,onMounted,onUnmounted} from 'vue'
 import EvidenceQA from './EvidenceQA.vue'
 import {House, Workflow, ChartNoAxesCombined, MessagesSquare, FileText, Globe, ClipboardCheck, Database, Users, LogOut} from 'lucide-vue-next'
 import SourceReview from './SourceReview.vue'
 import UpdateCenter from './UpdateCenter.vue'
-import {api,backendMode,setToken} from './api'
+import {api,backendMode,setToken,hasSession,endSession} from './api'
 import DataCenter from './DataCenter.vue'
 import AgentHub from './AgentHub.vue'
 import DecisionLab from './DecisionLab.vue'
@@ -24,13 +24,65 @@ function navigate(value){
   window.scrollTo(0,0)
 }
 const w=setupWorkspace(user,tab,navigate)
-async function login(){if(backendMode){try{const {data}=await api.post('/auth/login',{account:account.value.trim(),password:password.value});setToken(data.token);user.value=data.user;password.value='';error.value=''}catch{error.value='登录失败，请检查账号密码及后端连接'}return;}const found=accounts.find(a=>a.account===account.value.trim()&&a.password===password.value);if(!found){error.value='账号或密码不正确，请使用下方演示账号。';return}user.value={role:found.role,name:found.name,account:found.account};password.value='';error.value=''}
-function logout(){if(backendMode)api.post('/auth/logout').catch(()=>{}).finally(()=>setToken(''));user.value=null;account.value='';password.value='';tab.value='业务工作台'}
-
-
+const reportContext=ref({})
+const restoring=ref(hasSession()),restoreFailed=ref(false),signingIn=ref(false)
+async function restore(){
+  restoring.value=true
+  restoreFailed.value=false
+  try{
+    const {data}=await api.get('/auth/me',{timeout:8000})
+    user.value=data
+  }catch{
+    restoreFailed.value=hasSession()
+  }finally{restoring.value=false}
+}
+function resetWorkspace(){
+  user.value=null
+  reportContext.value={}
+  account.value=password.value=error.value=''
+  tab.value='业务工作台'
+  show.value=restoreFailed.value=false
+}
+function expired(){
+  resetWorkspace()
+  error.value='登录已失效，请重新登录。'
+}
+onMounted(()=>{
+  window.addEventListener('yuanhang:expired',expired)
+  if(hasSession())restore()
+})
+onUnmounted(()=>window.removeEventListener('yuanhang:expired',expired))
+async function login(){
+  if(signingIn.value)return
+  signingIn.value=true
+  try{
+    if(backendMode){
+      const {data}=await api.post('/auth/login',{account:account.value.trim(),password:password.value})
+      setToken(data.token)
+      user.value=data.user
+    }else{
+      const found=accounts.find(a=>a.account===account.value.trim()&&a.password===password.value)
+      if(!found){error.value='账号或密码不正确，请使用下方演示账号。';return}
+      user.value={role:found.role,name:found.name,account:found.account}
+    }
+    password.value=error.value=''
+  }catch{error.value='登录失败，请检查账号密码及后端连接'}
+  finally{signingIn.value=false}
+}
+function logout(){
+  if(backendMode)endSession().catch(()=>{})
+  resetWorkspace()
+}
 </script>
 <template>
-<div v-if="!user" class="login-screen"><section class="login-story"><div class="login-brand">远航<span>™</span></div><p class="eyebrow">GO GLOBAL, WITH CONFIDENCE.</p><h1>发现新市场。<br>连接新可能。</h1><p>全球纯电乘用车进口分析、市场筛选与研究报告，<br>在同一个工作空间展开。</p><div class="login-orbit">◎ <span>GLOBAL TRADE · HS 870380</span></div><small>第 1 组 · 产业出海智能服务系统 / 中期原型</small></section><section class="login-form"><span class="prototype">{{backendMode?'服务端账号登录 · 会话有效期 1 小时':'本地演示 · 不提供真实身份认证'}}</span><h2>欢迎回到远航</h2><p>登录你的产业出海工作空间</p><form @submit.prevent="login"><label for="account">账号</label><input id="account" v-model="account" autocomplete="username" required placeholder="请输入账号"><label for="password">密码</label><div class="password-field"><input id="password" v-model="password" :type="show?'text':'password'" autocomplete="current-password" required placeholder="请输入密码"><button type="button" @click="show=!show">{{show?'隐藏':'显示'}}</button></div><p v-if="error" role="alert" class="login-error">{{error}}</p><button class="primary login-submit">登录工作空间 →</button></form><div class="demo-accounts"><details><summary style="cursor:pointer">使用演示账号</summary><p>统一密码：Demo123!</p><button v-for="a in accounts" @click="account=a.account;password=a.password;error=''">{{a.role}} <code>{{a.account}}</code><span>填入 →</span></button></details></div><small>角色由演示账号确定。正式角色须由服务器验证并返回，不能由用户自行指定。</small></section></div>
+<main v-if="restoring || restoreFailed" class="session-status" role="status">
+  <p v-if="restoring">正在确认登录状态…</p>
+  <template v-else>
+    <p>暂时无法连接服务，请检查网络后重试。</p>
+    <div><button @click="restore">重试</button><button @click="logout">切换账号</button></div>
+  </template>
+</main>
+<div v-else-if="!user" class="login-screen"><section class="login-story"><div class="login-brand">远航<span>™</span></div><p class="eyebrow">GO GLOBAL, WITH CONFIDENCE.</p><h1>发现新市场。<br>连接新可能。</h1><p>全球纯电乘用车进口分析、市场筛选与研究报告，<br>在同一个工作空间展开。</p><div class="login-orbit">◎ <span>GLOBAL TRADE · HS 870380</span></div><small>第 1 组 · 产业出海智能服务系统 / 中期原型</small></section><section class="login-form"><span class="prototype">{{backendMode?'服务端账号登录 · 会话有效期 1 小时':'本地演示 · 不提供真实身份认证'}}</span><h2>欢迎回到远航</h2><p>登录你的产业出海工作空间</p><form @submit.prevent="login"><label for="account">账号</label><input id="account" v-model="account" autocomplete="username" required placeholder="请输入账号"><label for="password">密码</label><div class="password-field"><input id="password" v-model="password" :type="show?'text':'password'" autocomplete="current-password" required placeholder="请输入密码"><button type="button" @click="show=!show">{{show?'隐藏':'显示'}}</button></div><p v-if="error" role="alert" class="login-error">{{error}}</p><button class="primary login-submit">登录工作空间 →</button></form><div class="demo-accounts"><details><summary style="cursor:pointer">使用演示账号</summary><p>统一密码：Demo123!</p><button v-for="a in accounts" @click="account=a.account;password=a.password;error=''">{{a.role}} <code>{{a.account}}</code><span>填入 →</span></button></details></div><small>角色由演示账号确定。正式角色须由服务器验证并返回，不能由用户自行指定。</small></section></div>
 <div v-else class="voyage-layout">
   <aside class="voyage-sidebar">
     <button class="voyage-brand" @click="navigate('业务工作台')"><span>远航</span><i aria-hidden="true"></i></button>
@@ -82,6 +134,11 @@ function logout(){if(backendMode)api.post('/auth/logout').catch(()=>{}).finally(
 .review-workspace>h1,.report-integration>h1,.extension>h1,.lab-heading h1{font-size:30px;line-height:1.35}.review-workspace>.intro,.report-integration>.intro,.extension>.intro,.lab-heading .intro{font-size:14px;line-height:1.8}.login-screen{min-height:100vh;display:grid;grid-template-columns:1.1fr 1fr}.login-story{background:#eef6f6;padding:65px 9%;display:flex;flex-direction:column;justify-content:center}.login-brand{font-size:35px;font-weight:700;margin-bottom:55px}.login-brand span{font-size:14px;color:#129ac5;margin-left:6px}.login-story h1{font-size:48px}.login-story>p:not(.eyebrow){color:#76858a;font-size:14px}.login-orbit{font-size:100px;color:#31a1b9;margin:30px 0}.login-orbit span{font-size:10px;letter-spacing:2px;display:block}.login-form{max-width:470px;width:100%;padding:65px 38px;margin:auto}.login-form h2{font-size:28px;margin:26px 0 10px}.login-form>p{color:#858b92;font-size:13px;margin-bottom:28px}.login-form label,.extension label{display:block;font-size:13px;margin:17px 0 9px}.login-form input{width:100%;border:1px solid #d8dfe2;border-radius:9px;padding:13px;font-size:14px}.password-field{display:flex;position:relative}.password-field input{padding-right:60px}.password-field button{position:absolute;right:10px;top:13px;background:none;border:0;color:#737e86;font-size:12px}.login-submit{width:100%;justify-content:center;margin:24px 0}.login-error{color:#b42b2b;font-size:12px}.demo-accounts{border-top:1px solid #eee;padding:20px 0}.demo-accounts strong{font-size:13px}.demo-accounts p{font-size:12px;color:#838b91}.demo-accounts button{display:flex;gap:16px;width:100%;padding:10px 0;border:0;background:none;text-align:left;font-size:12px}.demo-accounts span{margin-left:auto;color:#1589ac}.session-bar{display:flex;align-items:center;gap:20px;padding:11px 28px;background:#202124;color:white;font-size:12px}.session-bar span{margin-left:auto;color:#ddd}.session-bar button{background:none;border:1px solid #777;color:white;border-radius:15px;padding:5px 12px}.workspace-tabs{display:flex;align-items:center;padding:10px 28px;gap:12px;border-bottom:1px solid #ddd;background:white}.workspace-tabs button{border:0;background:none;padding:9px 15px;font-size:13px;border-radius:18px}.workspace-more{white-space:nowrap}.workspace-tabs .chosen{background:#e9f4f8;color:#1685a6}.shell aside{height:calc(100vh - 100px)}.extension{max-width:1150px;padding:30px;margin:auto}.extension .primary{margin-top:22px}.extension .el-input,.extension .el-select{width:100%}@media(max-width:700px){.login-screen{grid-template-columns:1fr}.login-story{padding:28px}.login-brand{margin-bottom:10px}.login-story h1{font-size:30px}.login-orbit{display:none}.login-form{padding:30px}.session-bar{padding:10px;gap:8px}.workspace-tabs{padding:8px;overflow:auto;white-space:nowrap}.extension{padding:20px}.login-story .eyebrow{margin-top:10px}}
 </style>
 <style scoped>
+.session-status{min-height:100dvh;display:grid;place-content:center;text-align:center;color:#425b69}
+.session-status button{padding:10px 16px;margin:4px;background:#e4f1f7;color:#126380;border-radius:8px}
+.session-status{min-height:100dvh;display:grid;place-content:center;text-align:center;color:#425b69}
+.session-status button{padding:10px 16px;margin:4px;background:#e4f1f7;color:#126380;border-radius:8px}
+
 .voyage-layout{min-height:100dvh;display:grid;grid-template-columns:230px minmax(0,1fr);background:#fafbfc;color:#172e3b}
 .voyage-sidebar{position:sticky;top:0;height:100dvh;box-sizing:border-box;display:flex;flex-direction:column;padding:25px 15px 18px;background:#fff;border-right:1px solid #e1e9ed;overflow:auto}
 .voyage-sidebar .voyage-brand{appearance:none;display:inline-flex;align-items:center;gap:7px;align-self:flex-start;margin:0 0 26px 5px;padding:5px 8px;background:transparent;border:0;border-radius:8px;color:#172e3b;font-size:30px;font-weight:800;line-height:1.15;letter-spacing:-.06em}
