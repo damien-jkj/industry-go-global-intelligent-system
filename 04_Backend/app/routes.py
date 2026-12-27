@@ -60,6 +60,7 @@ class ConversationMessage(BaseModel):
 from .admission import Mode
 
 class Question(BaseModel):
+    semantic:bool=False
     strategy:Literal['lookup','assisted','legacy']='legacy'
     include_pending:bool=True
     review_mode:Mode|None=None
@@ -87,7 +88,8 @@ def qa(body:Question,user=Depends(current_user)):
 @router.get('/model/status')
 def status(user=Depends(current_user)):
     from .qa_service import model_status, qa_key
-    return dict(model_status(),qa_available=bool(qa_key()))
+    from .semantic import installed
+    return dict(model_status(),qa_available=bool(qa_key()),semantic_available=installed())
 
 @router.post('/sources/import-seed')
 def import_bundled_sources(user=Depends(reviewer)):

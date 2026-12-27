@@ -141,11 +141,20 @@ def documents(q,records,country,mode):
     return matches,trace
 
 
+def tariff_codes(q):
+    # Preserve national suffixes; never treat a shorter prefix as an exact match.
+    if not re.search(r'HS|税号|税则|税目|税率|关税|海关编码|tariff',q,re.I):
+        return set()
+    return {re.sub(r'\D','',code) for code in
+            re.findall(r'(?<!\d)\d{4}(?:[. ]?\d{2}){1,3}(?!\d)',q)}
+
+
 def quick_answer(body,rows):
     mode=mode_for(body)
     rows=admit(rows,mode)
     q,names,used=context(body)
     raw=q
+    codes=tariff_codes(q)
     q=expanded(q)
     prep=prepare_question(q,GROUPS)
     steps=[]
@@ -181,6 +190,18 @@ def quick_answer(body,rows):
     for country in names:
         records=[r for r in rows if r['country']==country and r['industry']==body.industry
                  and (not r.get('applicableCountries') or country in r['applicableCountries'])]
+        if codes:
+            for code in sorted(codes):
+                exact=[r for r in records if r.get('kind') in ('政策公告','业务指引')
+                       and code in tariff_codes('HS '+r['title']+' '+str(r.get('summary','')))]
+                steps.append(dict(country=country,topic='HS '+code,stage='精确匹配' if exact else '未匹配',
+                                  source_id=exact[0]['id'] if exact else None))
+                if not exact:
+                    notes.append(f'{country}未找到明确列出 HS {code} 的准入或税则条目。请核对完整税号和进口日期。')
+                for r in exact[:2]:
+                    evidence[r['id']]=r
+                    answers.append(dict(text=country+' · '+r['title']+'\n'+r['summary'],source_ids=[r['id']]))
+            continue
         offers,missing_models=retail(q,country,mode)
         if price_request(q):
             if not offers or missing_models:
@@ -273,11 +294,16 @@ def quick_answer(body,rows):
         notes.append('协定资料按所列版本展示。请按商品范围和申报日复核，不能用历史条文确认本单资格。')
     prep['topics']=list(dict.fromkeys(prep['topics']+[s['topic'] for s in steps]))
     ids=list(dict.fromkeys(i for item in answers for i in item['source_ids']))
-    return dict(answer='\n'.join(a['text'] for a in answers),status='answered' if ids else 'no_evidence',
+    from .semantic import supplement
+    structured_only=bool(codes or price_request(q) or (answers and comparison and
+                        not policy and not topics_for(q) and not re.search('原因|建议|策略|如何进入|消费者|研究',q)))
+    related,engine=([], 'off') if structured_only else supplement(body,raw,names,rows,ids)
+    prep['semantic_status']=engine
+    return dict(related=related,answer='\n'.join(a['text'] for a in answers),status='answered' if ids else 'no_evidence',
         direct_answers=answers,analogies=[],gaps=list(dict.fromkeys(notes)),evidence=[evidence[i] for i in ids],
         unreviewed_source_ids=[i for i in ids if evidence[i].get('reviewStatus')!='已人工复核'],
         model_used=False,query_preprocessing=prep,markets=names,scope_note=scope_note if answers else '',
-        suggest_explore=mode=='standard' and (partial or ((policy or '组装' in q) and not matched_policy)))
+        exact_code=bool(codes),suggest_explore=mode=='standard' and (partial or ((policy or '组装' in q) and not matched_policy)))
 
 
 def focus_evidence(body,rows,ranked):
@@ -321,6 +347,9 @@ def assist(body,rows):
     from .qa_service import answer_question
     quick=quick_answer(body,rows)
     if body.strategy=='lookup':return quick
+    if tariff_codes(context(body)[0]):
+        quick['notice']='指定税号只展示精确匹配的资料，未调用模型。'
+        return quick
     if not quick['evidence'] and quick['query_preprocessing']['retrieval_steps']:
         quick['notice']='没有匹配的直接依据，未调用模型。'
         return quick
