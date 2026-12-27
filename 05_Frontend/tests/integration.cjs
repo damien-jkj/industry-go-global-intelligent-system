@@ -156,6 +156,29 @@ async function verify(browser){
  assert.ok(await page.locator('.lookup-table tbody tr').count()>=2)
  assert.deepEqual(errors,[])
  console.log('PASS map to trade lookup, UK registrations and QA')
+
+ // Simulate a rejected interpretation without contacting any model.
+ await page.route('**/api/model/status',r=>r.fulfill({json:{enabled:true,key_configured:true,qa_available:true}}))
+ await page.locator('.chat-header-actions .mobile-new').click()
+ const status=page.waitForResponse(r=>r.url().endsWith('/api/model/status'))
+ await page.getByLabel('刷新模型状态').click()
+ await (await status).finished()
+ let requests=0
+ await page.route('**/api/decision/trade/advice',r=>{
+  requests++
+  const study={items:[{name:'斯洛伐克',rank:1,score:80,total:5e8,share:.4}],eligible:33,
+   version:'demo',plan:{year:2025,profile:'均衡',region:'欧洲',minimum:10000000}}
+  return r.fulfill({status:502,json:{detail:{code:'MODEL_RESPONSE_INVALID',stage:'市场解读',study}}})
+ })
+ page.once('dialog',dialog=>dialog.accept())
+ await page.fill('#chat-question','推荐 3 个欧洲市场')
+ await page.getByLabel('发送消息').click()
+ await page.getByText(/AI 解读未通过校验/).waitFor()
+ assert.match(await page.locator('.assistant-body').innerText(),/斯洛伐克/)
+ assert.match(await page.locator('.chat-answer-footer').innerText(),/模型未返回可用结果/)
+ assert.equal(requests,1)
+ assert.deepEqual(errors,[])
+ console.log('PASS rejected AI interpretation keeps local ranking without extra calls')
 }
 ;(async()=>{const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined})
 try{await verify(browser)}finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1})

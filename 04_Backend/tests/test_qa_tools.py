@@ -229,3 +229,13 @@ def test_entry_supplement_scoped_and_free():
     assert not any(a.get('retail') for a in ask(q,mode='strict')['direct_answers'])
     mixed=ask('泰国电动车市场规模、充电网络和MG4售价')
     assert '138,000' in mixed['answer'] and '11,900' in mixed['answer'] and '669,900' in mixed['answer']
+
+
+@pytest.mark.parametrize('label',['新车销售占比','新车销售量占比','新车销量占比','新车占比','占新车销量的比例'])
+def test_sales_share_aliases_keep_distinct_metrics(label):
+    answer=ask(f'泰国电动乘用车市场2024至2025年的销量和{label}如何变化？这能否说明纯电整车进口机会在增加？')
+    assert {e['id'] for e in answer['evidence']}=={'th','share'}
+    assert '+71.6%' in answer['answer'] and '+10.00 个百分点' in answer['answer']
+    only=ask('泰国2025年电动乘用车'+label)
+    assert [e['id'] for e in only['evidence']]==['share']
+    assert '23%' in only['answer']

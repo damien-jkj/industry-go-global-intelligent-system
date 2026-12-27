@@ -13,8 +13,10 @@ from .qa_service import GROUPS, conversation_context, prepare_question, retrieve
 
 from .market_measures import SALES, SHARE, STOCK, POINTS, IMPORTS, UNITS, YEAR, series, display
 
+# Match the denominator before looking for a separate sales-volume request.
+SALES_SHARE = r'新车(?:销售量?|销量)?(?:的)?(?:占比|份额|比例)|(?:销售量?|销量)的?(?:占比|份额)|占新车(?:销售量?|销量)?'
 MATCH = {
-    SHARE:r'渗透率|新车占比|销量占比|市场份额|市占率|占新车|份额',
+    SHARE:SALES_SHARE+r'|渗透率|市场份额|市占率|份额',
     STOCK:r'保有量|在用数量',
     POINTS:r'充电|充换电|charging',
     IMPORTS:r'进口额|进口金额|进口总额',
@@ -26,8 +28,9 @@ REGIONS = sorted(set(ISO.values()),key=len,reverse=True)
 
 
 def intents(q):
-    return [name for name,pattern in MATCH.items() if re.search(pattern,q,re.I)
-            and not (name==SALES and '销量占比' in q and '销量和' not in q)]
+    volume_query = re.sub(SALES_SHARE, ' ', q)
+    return [name for name,pattern in MATCH.items()
+            if re.search(pattern, volume_query if name == SALES else q, re.I)]
 
 
 def markets(q):

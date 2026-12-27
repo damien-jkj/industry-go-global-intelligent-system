@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {routeQuestion,registrationCountry,rankingSummary} from '../src/questionRoute.js'
+import {routeQuestion,registrationCountry,rankingSummary,recoverRanking} from '../src/questionRoute.js'
 import coverage from '../src/brandCoverage.json' with {type:'json'}
 import archive from '../src/registrationHistory.json' with {type:'json'}
 import {countryBrief} from '../src/countryBrief.js'
@@ -58,4 +58,21 @@ test('auto-routing covers available brand snapshots only',()=>{
  }
  assert.equal(routeQuestion('印尼纯电车型排名','英国'),'')
  assert.equal(routeQuestion('印尼呢？','英国','registration'),'')
+})
+
+test('only a matching computed study survives failed market interpretation',()=>{
+ const study={items:[{rank:1,name:'斯洛伐克',score:80,total:5e8,share:.4}],
+  plan:{minimum:0,region:'欧洲',profile:'均衡',year:2025},version:'same',eligible:33}
+ const detail={stage:'市场解读',code:'MODEL_RESPONSE_INVALID',study}
+ for(const code of ['MODEL_RESPONSE_INVALID','MODEL_OUTPUT_TRUNCATED','MODEL_TIMEOUT']){
+  const result=recoverRanking({...detail,code},study.version)
+  assert.equal(result.model_used,false)
+  assert.equal(result.model_attempted,true)
+  assert.match(result.notice,/本地排名/)
+  assert.match(result.assessment.conclusion,/斯洛伐克/)
+ }
+ assert.equal(recoverRanking(detail,'stale'),null)
+ assert.equal(recoverRanking({...detail,stage:'需求解析'}),null)
+ assert.equal(recoverRanking({...detail,code:'STALE_SNAPSHOT'}),null)
+ assert.equal(recoverRanking(undefined),null)
 })

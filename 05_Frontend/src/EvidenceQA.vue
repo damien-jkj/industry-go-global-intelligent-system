@@ -1,6 +1,6 @@
 <script setup>
 import {inject,onActivated,watch} from 'vue'
-import {routeQuestion,registrationCountry,rankingSummary} from './questionRoute'
+import {routeQuestion,registrationCountry,rankingSummary,recoverRanking} from './questionRoute'
 import {tradeAnswer} from './trade'
 const w=inject('workspace')
 
@@ -130,6 +130,9 @@ async function run(chat,turn,index){
    try{
     const response=await api.post('/decision/trade/advice',{run_id,question:turn.question,scope:turn.study?.plan,version:turn.study?.version},{timeout:260000,signal})
     data=response.data
+   }catch(error){
+    data=recoverRanking(error.response?.data?.detail,turn.study?.version)
+    if(!data)throw error
    }finally{clearInterval(timer)}
    if(request.value!==active)return
    turn.result=data
@@ -183,7 +186,7 @@ function writeReport(turn){
  }
  const a=result.assessment||{}
  const action=result.recommendations?.[0]
- const draft=[a.conclusion&&'## 初步判断\n'+a.conclusion,
+ const draft=[result.model_attempted&&!result.model_used&&'本次仅采用本地量化排名。',a.conclusion&&'## 初步判断\n'+a.conclusion,
    ...(result.question_answers||[]).map(pair=>'## '+pair.question+'\n'+pair.text),
    a.rationale&&'## 筛选依据\n'+a.rationale,
    action&&'## 优先核查\n'+action.text+(action.rationale?'\n'+action.rationale:''),

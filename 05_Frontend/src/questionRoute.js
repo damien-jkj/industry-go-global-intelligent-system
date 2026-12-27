@@ -38,3 +38,13 @@ export function rankingSummary(study){
   assessment:{basis:'trade',source_ids:[],conclusion,rationale:rationale||'可尝试扩大地区范围或降低最低进口额。',
   limitations:['按纯电乘用车进口数据计算调研顺序，不能据此推断销量或利润。']}}
 }
+
+export function recoverRanking(detail,version){
+ const {study,code,stage}=detail||{}
+ if(stage!=='市场解读'||!study?.items?.length||!study.plan||!study.version||
+    (version&&version!==study.version))return null
+ const reason={MODEL_TIMEOUT:'AI 解读超时',MODEL_RESPONSE_INVALID:'AI 解读未通过校验',MODEL_OUTPUT_TRUNCATED:'AI 解读未完整返回'}[code]
+ if(!reason)return null
+ return {...rankingSummary(study),model_attempted:true,
+  notice:reason+'。以下仅展示本次筛选的本地排名，可点击“重新生成”再次请求解读。'}
+}
