@@ -44,7 +44,7 @@ onMounted(()=>{if(backendMode)work(load)})
 <p role="status">{{busy?'处理中…':message}}</p>
 <template v-if="data">
 <p>回放门槛为 {{data.inclusive?'≥':'>'}} {{data.threshold}} 分，保留风险拦截。历史结果沿用当时的实际决定。</p>
-<p v-if="!data.pending.length&&!data.completed.length">该版本暂无与当前原文匹配的完整评分，暂时无法评测。可切换历史版本，或到资料更新中心检查论文审核记录。</p>
+<p v-if="!data.pending.length&&!data.completed.length">该版本暂无与当前原文匹配的完整评分，暂时无法评测。可切换历史版本，或到数据采集任务检查论文审核记录。</p>
 <template v-else>
 <nav><button v-for="t in ['盲标','评估结果','阈值实验','消融实验','误判复盘']" :key="t" :class="{on:tab===t}" @click="tab=t">{{t}}</button></nav>
 <p>已标注 {{data.completed.length}} / {{data.pending.length+data.completed.length}} 篇 · 可直接入库 {{data.completed.filter(x=>x.label).length}} 篇 · 需人工处理 {{data.completed.filter(x=>!x.label).length}} 篇</p>

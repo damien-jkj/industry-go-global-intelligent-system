@@ -44,6 +44,7 @@ export function insight(r,year){
   return s
 }
 export function tradeAnswer(markets,country,q,prior){
+  q=q.replaceAll('印尼','印度尼西亚')
   const dates=q.match(/(?:19|20)\d\d/g)||[]
   const year=Number(dates[0]||prior?.year||2025)
   const gaps=msg=>({model_used:false,gaps:[msg]})

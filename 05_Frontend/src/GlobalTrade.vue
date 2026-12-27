@@ -73,7 +73,7 @@ function csv(){
   <button v-if="w.supportsCountry(current.code)" @click="w.openCountry(current.code,year)">查看{{current.name}}国别分析 →</button>
   <small v-else>该市场仅提供贸易数据</small>
   <button @click="w.ask(current.name+year+' 年纯电乘用车进口额及中国来源占比如何？',null,'trade')">查询{{current.name}}进口数据</button>
-  <button @click="w.ask('请分析'+current.name+'的纯电乘用车市场，重点关注进口趋势与风险')">让 AI 分析{{current.name}}</button>
+  <button v-if="w.supportsCountry(current.code)" @click="w.ask('请分析'+current.name+'的纯电乘用车市场，重点关注进口趋势与风险')">让 AI 分析{{current.name}}</button>
  </div>
  <TradeDetail v-if="backendMode&&scope.length" :code="current.code" :year="year"/>
  <article v-if="scope.length">

@@ -15,7 +15,7 @@ async function refresh(){
   if(id!==sequence)return
   const found=data.items.find(j=>target?j.id===target:j.body.params?.agent_targets)
   job.value=found||null
-  error.value=!found&&target?'未找到任务，请到资料更新中心查看记录。':''
+  error.value=!found&&target?'未找到任务，请到数据采集任务查看记录。':''
   if(found)target=found.id
  }catch{if(id===sequence)error.value='无法读取任务状态，请刷新。'}
  finally{
@@ -52,7 +52,7 @@ onBeforeUnmount(()=>{++sequence;clearTimeout(timer)})
  <details><summary>检索词与候选标题</summary><p>{{s.query}}</p><ul><li v-for="t in s.titles" :key="t">{{t}}</li></ul></details>
  </article>
  <p v-for="note in job.body.notes" :key="note">{{note}}</p>
- <p v-if="job.body.counts.added">请到资料更新中心核对候选论文。指标覆盖率将在结构化数据入库并重新扫描后更新。</p>
+ <p v-if="job.body.counts.added">请到数据采集任务核对候选论文。指标覆盖率将在结构化数据入库并重新扫描后更新。</p>
  </template>
 </div>
 </template>
