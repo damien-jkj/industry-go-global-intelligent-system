@@ -1,0 +1,34 @@
+# Local credentials and runtime files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.log
+.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+node_modules/
+dist/
+# Keep database exports and private working copies out of Git
+*.sql
+*.sql.gz
+*.dump
+*.bak
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+/backups/
+/exports/
+/04_Backend/data/private/
+/04_Backend/data/exports/
+/04_Backend/data/backups/
+# Local course materials and documentation drafts
+/ppt/
+/README.before-github.local.md

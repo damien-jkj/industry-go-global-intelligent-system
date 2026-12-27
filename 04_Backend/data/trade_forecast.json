@@ -1,0 +1,438 @@
+{
+  "version": "24de6ac9c166eea270fc315f18ab5bb7a271be21b5c1ca59707936c064410a4c",
+  "period": "2026-01",
+  "markets": {
+    "AND": {
+      "model": "三月均值",
+      "forecast": 865371,
+      "wape": 59.66,
+      "baseline": 61.24
+    },
+    "ARM": {
+      "model": "跨市场岭回归",
+      "forecast": 16361826,
+      "wape": 13.33,
+      "baseline": 13.76
+    },
+    "AUS": {
+      "model": "跨市场岭回归",
+      "forecast": 297752781,
+      "wape": 33.82,
+      "baseline": 44.15
+    },
+    "AZE": {
+      "model": "上月值",
+      "forecast": 7200873,
+      "wape": 25.78,
+      "baseline": 25.78
+    },
+    "BEL": {
+      "model": "跨市场岭回归",
+      "forecast": 558660567,
+      "wape": 25.6,
+      "baseline": 22.11
+    },
+    "BGR": {
+      "model": "跨市场岭回归",
+      "forecast": 11581549,
+      "wape": 9.86,
+      "baseline": 12.05
+    },
+    "BIH": {
+      "model": "三月均值",
+      "forecast": 553346,
+      "wape": 30.01,
+      "baseline": 29.68
+    },
+    "BOL": {
+      "model": "上月值",
+      "forecast": 3258607,
+      "wape": 22.88,
+      "baseline": 22.88
+    },
+    "BRA": {
+      "model": "上月值",
+      "forecast": 74484148,
+      "wape": 117.69,
+      "baseline": 117.69
+    },
+    "CAN": {
+      "model": "上月值",
+      "forecast": 451227360,
+      "wape": 22.42,
+      "baseline": 22.42
+    },
+    "CHE": {
+      "model": "去年同月",
+      "forecast": 134114513,
+      "wape": 19.92,
+      "baseline": 12.85
+    },
+    "CHL": {
+      "model": "去年同月",
+      "forecast": 15701267,
+      "wape": 67.19,
+      "baseline": 82.01
+    },
+    "COL": {
+      "model": "跨市场岭回归",
+      "forecast": 72446731,
+      "wape": 32.46,
+      "baseline": 31.8
+    },
+    "CYP": {
+      "model": "跨市场岭回归",
+      "forecast": 6397115,
+      "wape": 15.86,
+      "baseline": 23.75
+    },
+    "CZE": {
+      "model": "三月均值",
+      "forecast": 55901379,
+      "wape": 24.15,
+      "baseline": 32.63
+    },
+    "DEU": {
+      "model": "跨市场岭回归",
+      "forecast": 1128970803,
+      "wape": 13.64,
+      "baseline": 16.15
+    },
+    "DNK": {
+      "model": "跨市场岭回归",
+      "forecast": 631793846,
+      "wape": 14.59,
+      "baseline": 18.95
+    },
+    "DOM": {
+      "model": "去年同月",
+      "forecast": 1279339,
+      "wape": 54.7,
+      "baseline": 20.83
+    },
+    "EGY": {
+      "model": "跨市场岭回归",
+      "forecast": 42161429,
+      "wape": 20.59,
+      "baseline": 15.51
+    },
+    "ESP": {
+      "model": "跨市场岭回归",
+      "forecast": 452452257,
+      "wape": 18.33,
+      "baseline": 25.04
+    },
+    "EST": {
+      "model": "上月值",
+      "forecast": 10795561,
+      "wape": 14.38,
+      "baseline": 14.38
+    },
+    "FIN": {
+      "model": "上月值",
+      "forecast": 192270745,
+      "wape": 17.2,
+      "baseline": 17.2
+    },
+    "FRA": {
+      "model": "跨市场岭回归",
+      "forecast": 818213294,
+      "wape": 20.42,
+      "baseline": 27.5
+    },
+    "GBR": {
+      "model": "跨市场岭回归",
+      "forecast": 1579528105,
+      "wape": 11.03,
+      "baseline": 8.9
+    },
+    "GEO": {
+      "model": "跨市场岭回归",
+      "forecast": 12328619,
+      "wape": 15.89,
+      "baseline": 17.8
+    },
+    "GHA": {
+      "model": "跨市场岭回归",
+      "forecast": 2768753,
+      "wape": 34.09,
+      "baseline": 37.91
+    },
+    "GRC": {
+      "model": "跨市场岭回归",
+      "forecast": 22324315,
+      "wape": 17.01,
+      "baseline": 19.33
+    },
+    "GTM": {
+      "model": "上月值",
+      "forecast": 1613839,
+      "wape": 42.15,
+      "baseline": 42.15
+    },
+    "HKG": {
+      "model": "三月均值",
+      "forecast": 128349675,
+      "wape": 16.31,
+      "baseline": 18.87
+    },
+    "HRV": {
+      "model": "跨市场岭回归",
+      "forecast": 10870994,
+      "wape": 29.55,
+      "baseline": 29.29
+    },
+    "HUN": {
+      "model": "上月值",
+      "forecast": 71599711,
+      "wape": 23.84,
+      "baseline": 23.84
+    },
+    "IDN": {
+      "model": "三月均值",
+      "forecast": 273477357,
+      "wape": 29.28,
+      "baseline": 22.64
+    },
+    "IND": {
+      "model": "跨市场岭回归",
+      "forecast": 35208238,
+      "wape": 35.5,
+      "baseline": 49.95
+    },
+    "IRL": {
+      "model": "三月均值",
+      "forecast": 117886156,
+      "wape": 38.04,
+      "baseline": 32.95
+    },
+    "ISL": {
+      "model": "三月均值",
+      "forecast": 35327781,
+      "wape": 30.28,
+      "baseline": 43.94
+    },
+    "ISR": {
+      "model": "去年同月",
+      "forecast": 9784000,
+      "wape": 123.79,
+      "baseline": 62.28
+    },
+    "ITA": {
+      "model": "跨市场岭回归",
+      "forecast": 330406763,
+      "wape": 26.34,
+      "baseline": 31.1
+    },
+    "JPN": {
+      "model": "跨市场岭回归",
+      "forecast": 95370835,
+      "wape": 26.99,
+      "baseline": 18.24
+    },
+    "KGZ": {
+      "model": "上月值",
+      "forecast": 5592512,
+      "wape": 30.27,
+      "baseline": 30.27
+    },
+    "KOR": {
+      "model": "上月值",
+      "forecast": 141926760,
+      "wape": 29.7,
+      "baseline": 29.7
+    },
+    "LTU": {
+      "model": "上月值",
+      "forecast": 16181510,
+      "wape": 12.24,
+      "baseline": 12.24
+    },
+    "LUX": {
+      "model": "三月均值",
+      "forecast": 42725023,
+      "wape": 13.56,
+      "baseline": 13.0
+    },
+    "LVA": {
+      "model": "上月值",
+      "forecast": 9327358,
+      "wape": 20.56,
+      "baseline": 20.56
+    },
+    "MAC": {
+      "model": "去年同月",
+      "forecast": 8397836,
+      "wape": 38.91,
+      "baseline": 30.33
+    },
+    "MDA": {
+      "model": "去年同月",
+      "forecast": 1835586,
+      "wape": 39.76,
+      "baseline": 36.11
+    },
+    "MEX": {
+      "model": "去年同月",
+      "forecast": 54034987,
+      "wape": 84.22,
+      "baseline": 64.69
+    },
+    "MKD": {
+      "model": "跨市场岭回归",
+      "forecast": 813498,
+      "wape": 51.13,
+      "baseline": 67.27
+    },
+    "MLT": {
+      "model": "三月均值",
+      "forecast": 6039472,
+      "wape": 46.93,
+      "baseline": 54.53
+    },
+    "MMR": {
+      "model": "去年同月",
+      "forecast": 5278929,
+      "wape": 52.12,
+      "baseline": 35.56
+    },
+    "MNE": {
+      "model": "跨市场岭回归",
+      "forecast": 405861,
+      "wape": 20.73,
+      "baseline": 18.87
+    },
+    "MUS": {
+      "model": "跨市场岭回归",
+      "forecast": 9367698,
+      "wape": 41.23,
+      "baseline": 53.31
+    },
+    "MYS": {
+      "model": "三月均值",
+      "forecast": 253423167,
+      "wape": 42.26,
+      "baseline": 32.5
+    },
+    "NLD": {
+      "model": "跨市场岭回归",
+      "forecast": 500378883,
+      "wape": 16.14,
+      "baseline": 17.52
+    },
+    "NOR": {
+      "model": "上月值",
+      "forecast": 908594213,
+      "wape": 16.86,
+      "baseline": 16.86
+    },
+    "NZL": {
+      "model": "三月均值",
+      "forecast": 31906738,
+      "wape": 20.78,
+      "baseline": 26.59
+    },
+    "PAK": {
+      "model": "三月均值",
+      "forecast": 7351494,
+      "wape": 32.16,
+      "baseline": 49.78
+    },
+    "PAN": {
+      "model": "三月均值",
+      "forecast": 2678701,
+      "wape": 21.78,
+      "baseline": 22.21
+    },
+    "POL": {
+      "model": "上月值",
+      "forecast": 232802592,
+      "wape": 14.27,
+      "baseline": 14.27
+    },
+    "PRT": {
+      "model": "上月值",
+      "forecast": 229490533,
+      "wape": 13.06,
+      "baseline": 13.06
+    },
+    "PRY": {
+      "model": "去年同月",
+      "forecast": 1695687,
+      "wape": 71.2,
+      "baseline": 57.49
+    },
+    "ROU": {
+      "model": "去年同月",
+      "forecast": 14271717,
+      "wape": 42.7,
+      "baseline": 36.95
+    },
+    "SAU": {
+      "model": "三月均值",
+      "forecast": 9571098,
+      "wape": 54.95,
+      "baseline": 94.38
+    },
+    "SGP": {
+      "model": "三月均值",
+      "forecast": 78576626,
+      "wape": 22.71,
+      "baseline": 24.45
+    },
+    "SRB": {
+      "model": "去年同月",
+      "forecast": 599173,
+      "wape": 21.48,
+      "baseline": 16.09
+    },
+    "SVK": {
+      "model": "跨市场岭回归",
+      "forecast": 49545939,
+      "wape": 18.58,
+      "baseline": 18.08
+    },
+    "SVN": {
+      "model": "上月值",
+      "forecast": 22461951,
+      "wape": 25.98,
+      "baseline": 25.98
+    },
+    "SWE": {
+      "model": "上月值",
+      "forecast": 459945884,
+      "wape": 17.12,
+      "baseline": 17.12
+    },
+    "THA": {
+      "model": "跨市场岭回归",
+      "forecast": 276802385,
+      "wape": 36.91,
+      "baseline": 38.55
+    },
+    "TUR": {
+      "model": "上月值",
+      "forecast": 726578352,
+      "wape": 24.13,
+      "baseline": 24.13
+    },
+    "USA": {
+      "model": "三月均值",
+      "forecast": 865782518,
+      "wape": 23.42,
+      "baseline": 18.48
+    },
+    "UZB": {
+      "model": "上月值",
+      "forecast": 89068641,
+      "wape": 26.42,
+      "baseline": 26.42
+    },
+    "ZAF": {
+      "model": "三月均值",
+      "forecast": 3848921,
+      "wape": 80.44,
+      "baseline": 73.38
+    }
+  }
+}

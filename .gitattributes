@@ -1,0 +1,2 @@
+# Preserve exact snapshot bytes for SHA-256 model and report version checks.
+04_Backend/data/trade_detail.json -text
