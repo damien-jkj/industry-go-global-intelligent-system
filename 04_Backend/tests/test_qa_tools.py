@@ -164,3 +164,23 @@ def test_lookup_guide_respects_data_gaps():
     assert '可交付量' in ask('泰国供需缺口')['lookup_guide']['text']
     assert '税号' in ask('HS 99999999税率')['lookup_guide']['text']
     assert not ask('泰国2025年销量')['lookup_guide']
+
+
+def test_thailand_registrations_isolated_from_sales():
+    q='泰国MG4 2025年Q1'
+    result=ask(q+'销量')
+    assert not result['evidence'] and not result['direct_answers']
+    assert result['registrations']['total']==2122
+    direct=ask(q+'登记量',strategy='assisted')
+    assert not direct['model_used'] and '2,122' in direct['answer']
+    assert [r['units'] for r in direct['registrations']['rows']]==[1113,321,688]
+    assert ask('泰国2025年AION UT登记量')['registrations']['total'] is None
+    for other in ['印尼MG4 2025年Q1','泰国曼谷MG4 2025年Q1','泰国MG4 2025年Q1和Q2']:
+        assert not ask(other+'销量').get('registrations')
+    assert not ask(q+'销量',mode='strict').get('registrations')
+
+
+def test_thailand_snapshot_rejects_duplicate_month():
+    from scripts.import_th_registrations import extract
+    with pytest.raises(ValueError,match='MG4'):
+        extract(b'period,model_id,brand_id,units\n'+b'2025-01,mg-mg4,mg,1113\n'*2)

@@ -339,3 +339,11 @@ git push -u origin HEAD
 - [提问预处理](04_Backend/QUERY_PREPROCESS.md) · [回答组织](04_Backend/ANSWER_SYNTHESIS.md)
 
 部分子目录文档记录早期迭代。当前入口以 `05_Frontend/src/Portal.vue` 和后端接口定义为准。前后端集成工作由刘星宇（LXY）负责，项目协作记录见 `02_Meeting_Minutes/`。
+
+### 泰国车型新车登记量
+
+在智能问答的标准或探索模式输入「泰国 MG4 2025 年第一季度登记量」。支持 MG4、AION UT、BYD DOLPHIN（海豚）、BYD ATTO 1。指定一个公历年，可细分到某月或季度。未指定时间时显示最近有记录的月份。缺月不计算总数。登记量不能替代零售销量、供需缺口或地区数据。严格模式排除这份未人工复核的快照。
+
+数据由 Thailand Department of Land Transport（泰国陆运厅）统计，采用 sunJirapath 的 [thai-auto-data 月表](https://github.com/sunJirapath/thai-auto-data/blob/main/summaries/model_monthly.csv)，遵循 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。项目筛选四个车型、统一名称、保留月度登记数并按查询期间求和。详见[整理说明](https://github.com/sunJirapath/thai-auto-data/blob/main/DATA_SOURCES.md)。本地快照保存原文件 SHA-256，未逐月核对官方原件。
+
+在 04_Backend 运行 `python scripts/import_th_registrations.py` 更新本地 JSON，也可传入已下载的 model_monthly.csv 路径。更新前检查车型、月份、重复行与数量，缺少已有月份会中止。更新后检查版本差异和测试。数据随源码分发，未加入定时调度或 MySQL 审核队列。

@@ -60,7 +60,7 @@ function visibleNotes(result){
  const notes=result.gaps||[]
  return result.related?.length ? notes.filter(note=>!note.startsWith('没有找到能直接回答这个问题的资料')) : notes
 }
-function answerText(result,includeReading=false){return [result.notice,result.scope_note,result.assessment?.conclusion,result.assessment?.rationale,...(result.assessment?.limitations||[]),...(result.recommendations||[]).map(i=>i.text+'：'+i.rationale),result.general_advice,...(result.direct_answers||[]).map(i=>i.text),...(result.analogies||[]).map(i=>i.text),...visibleNotes(result),...(includeReading && result.lookup_guide ? ['查找建议（非直接依据） '+result.lookup_guide.text,...result.lookup_guide.links.map(l=>l.label+' '+(safeUrl(l.url)||''))] : []),...(includeReading && result.related||[]).map(r=>'相关资料（仅供阅读） '+r.title+' '+(safeUrl(r.url)||''))].filter(Boolean).join('\n\n')}
+function answerText(result,includeReading=false){return [result.notice,result.scope_note,result.assessment?.conclusion,result.assessment?.rationale,...(result.assessment?.limitations||[]),...(result.recommendations||[]).map(i=>i.text+'：'+i.rationale),result.general_advice,...(result.direct_answers||[]).map(i=>i.text),...(result.analogies||[]).map(i=>i.text),...visibleNotes(result),...(includeReading && result.registrations ? [result.registrations.summary||result.answer,result.registrations.credit,result.registrations.source,result.registrations.license] : []),...(includeReading && result.lookup_guide ? ['查找建议（非直接依据） '+result.lookup_guide.text,...result.lookup_guide.links.map(l=>l.label+' '+(safeUrl(l.url)||''))] : []),...(includeReading && result.related||[]).map(r=>'相关资料（仅供阅读） '+r.title+' '+(safeUrl(r.url)||''))].filter(Boolean).join('\n\n')}
 function historyBefore(chat,index){return chat.turns.slice(0,index).filter(t=>t.state==='done').slice(-3).flatMap(t=>[{role:'user',content:t.question.slice(0,2000)},{role:'assistant',content:answerText(t.result).slice(0,2000)||'本轮没有足够依据形成结论。'}])}
 async function run(chat,turn,index){
  const active={controller:new AbortController(),chat,turn};request.value=active;turn.state='pending';turn.error='';scrollBottom()
@@ -131,7 +131,18 @@ onMounted(check);onBeforeUnmount(stop)
         <p>{{item.text}}</p><div class="citation-row"><a v-for="id in item.source_ids" :key="id" :href="safeUrl(source(turn,id)?.url)" target="_blank" rel="noopener noreferrer" :title="`${source(turn,id)?.title||id} · ${source(turn,id)?.reviewStatus||''}`"><BookOpen :size="12"/>{{source(turn,id)?.title||id}}<span>↗</span></a></div></div></component>
        <div v-if="turn.result.analogies?.length" class="chat-answer-section"><h2>跨国与综合研究参考</h2><small>同主题参考，不作为目标国法规或税率依据。</small><div v-for="(item,n) in turn.result.analogies" :key="n" class="answer-paragraph"><p>{{item.text}}</p><div class="citation-row"><a v-for="id in item.source_ids" :key="id" :href="safeUrl(source(turn,id)?.url)" target="_blank" rel="noopener noreferrer">{{source(turn,id)?.country}} · {{source(turn,id)?.title||id}} ↗</a></div></div></div>
        <div v-if="visibleNotes(turn.result).length" class="chat-answer-section chat-gaps"><h2>{{turn.result.model_used?'仍需核查':'口径与限制'}}</h2><ul><li v-for="(gap,n) in visibleNotes(turn.result)" :key="n">{{gap}}</li></ul></div>
-       <p v-if="!turn.result.assessment&&!turn.result.recommendations?.length&&!turn.result.general_advice&&!turn.result.direct_answers?.length&&!turn.result.analogies?.length&&!turn.result.gaps?.length" class="chat-empty-answer">本轮尚无足够依据支持结论，可以补充产品、年份或缩小问题范围。</p>
+       <p v-if="!turn.result.registrations&&!turn.result.assessment&&!turn.result.recommendations?.length&&!turn.result.general_advice&&!turn.result.direct_answers?.length&&!turn.result.analogies?.length&&!turn.result.gaps?.length" class="chat-empty-answer">本轮尚无足够依据支持结论，可以补充产品、年份或缩小问题范围。</p>
+       <section v-if="turn.result.registrations" class="next-lookup registration-data" aria-label="泰国新车登记量">
+        <h3>{{turn.result.registrations.summary?'相关指标 · ':''}}{{turn.result.registrations.latest?'最近有记录的月份 · ':''}}{{turn.result.registrations.summary||turn.result.answer}}</h3>
+        <div class="month-grid">
+         <div v-for="row in turn.result.registrations.rows" :key="row.period">
+          <small>{{row.period}}</small><strong>{{row.units==null?'未收录':row.units.toLocaleString('zh-CN')+' 辆'}}</strong>
+         </div>
+        </div>
+        <small>泰国全国 · 公开整理版，未人工复核 · 按车型筛选并汇总</small>
+        <a :href="safeUrl(turn.result.registrations.source)" target="_blank" rel="noopener noreferrer">{{turn.result.registrations.credit}} ↗</a>
+        <a :href="safeUrl(turn.result.registrations.license)" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>
+       </section>
        <section v-if="turn.result.lookup_guide" class="next-lookup" aria-label="查找建议">
         <h3>接下来可以怎么查</h3>
         <p>{{turn.result.lookup_guide.text}}</p>
@@ -167,7 +178,7 @@ onMounted(check);onBeforeUnmount(stop)
        <div v-if="index===current.turns.length-1" class="lookup-actions">
         <button v-if="turn.result.suggest_explore" :disabled="busy" @click="explore(turn)">在探索模式重新提问 ↗</button>
         <small v-if="canAnalyze && turn.result.markets?.length===1 && turn.result.evidence?.length>5">研判一次最多使用 5 份资料。可选一个主题继续提问。</small>
-        <button v-if="canAnalyze && !turn.result.unsupported_breakdown && !turn.result.exact_code && turn.strategy!=='assisted' && turn.result.evidence?.length<=5 && (turn.result.evidence?.length || !turn.result.query_preprocessing?.retrieval_steps?.length) && turn.result.markets?.length===1" :disabled="busy" @click="analyze(turn)">用 DeepSeek 进一步研判 · {{turn.result.markets[0]}}</button>
+        <button v-if="canAnalyze && !turn.result.registrations && !turn.result.unsupported_breakdown && !turn.result.exact_code && turn.strategy!=='assisted' && turn.result.evidence?.length<=5 && (turn.result.evidence?.length || !turn.result.query_preprocessing?.retrieval_steps?.length) && turn.result.markets?.length===1" :disabled="busy" @click="analyze(turn)">用 DeepSeek 进一步研判 · {{turn.result.markets[0]}}</button>
         <button v-if="turn.result.direct_answers?.length && turn.result.markets?.length===1 && ['泰国','印度尼西亚'].includes(turn.result.markets[0])" :disabled="busy" @click="suggest(turn.result.markets[0]==='泰国'?'那印尼呢？':'那泰国呢？')">{{turn.result.markets[0]==='泰国'?'那印尼呢？':'那泰国呢？'}}</button>
        </div>
        <div class="chat-answer-footer"><button class="chat-action" @click="copy(turn)"><Check v-if="copied===turn.id" :size="14"/><Copy v-else :size="14"/>{{copied===turn.id?'已复制':'复制'}}</button><button v-if="index===current.turns.length-1" class="chat-action" :disabled="busy" @click="retry(turn)"><RefreshCw :size="14"/>重新生成</button><small>{{turn.result.model_used?'模型已生成 · 已核对引用编号':turn.result.model_attempted?'模型未返回可用结果':'资料直查 · 未调用模型'}}<template v-if="turn.result.model_usage?.total_tokens"> · {{turn.result.model_usage.total_tokens.toLocaleString()}} tokens</template></small></div><small v-if="turn.copyError" role="status">{{turn.copyError}}</small>
@@ -357,4 +368,7 @@ onMounted(check);onBeforeUnmount(stop)
 .next-lookup small{color:#516c79;font-size:12px;margin-top:6px}
 .next-lookup button{background:white;border:1px solid #b6d3df;color:#125571;border-radius:8px;padding:7px 10px;margin:6px 8px 0 0}
 .next-lookup button:hover{background:#e1eff5}
+.month-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;margin:10px 0}
+.month-grid div{background:white;padding:6px 12px;border:1px solid #dae6eb;border-radius:6px}
+.month-grid small{margin:0}.registration-data a{font-size:12px;display:inline-block;margin-right:12px}
 </style>

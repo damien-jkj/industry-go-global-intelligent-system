@@ -82,6 +82,12 @@ async function verify(browser) {
     assert.equal(await page.inputValue('#chat-question'),'泰国全国电动乘用车年度销量')
   }
   console.log('PASS model and quarter sales cannot return national annual totals')
+  const reg=await lookup('泰国MG4 2025年Q1登记量')
+  assert.equal(reg.registrations.total,2122)
+  const card=page.locator('.chat-turn').last().getByLabel('泰国新车登记量')
+  await card.getByText(/2,122/).waitFor()
+  assert.equal(await card.locator('.month-grid strong').count(),3)
+  console.log('PASS Thai registration source, three months and quarter')
   const offers=await lookup('泰国MG4和AION UT分别卖多少钱？')
   assert.equal(offers.evidence.length,2)
   assert.equal(await page.locator('.chat-turn').last().locator('.retail-answer tbody tr').count(),4)

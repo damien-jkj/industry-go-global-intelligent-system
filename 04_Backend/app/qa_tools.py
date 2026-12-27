@@ -6,6 +6,7 @@ from .admission import admit, mode_for
 from .decision_service import valid_metric, comparable_gaps, metric_role
 from .markets import ISO
 from .qa_guidance import lookup_guide
+from .th_registrations import lookup as registrations
 from .qa_retrieval import MODELS, expanded, topics_for, research, retail, price_request
 from .qa_service import GROUPS, conversation_context, prepare_question, retrieve
 
@@ -170,6 +171,13 @@ def tariff_codes(q):
             re.findall(r'(?<!\d)\d{4}(?:[. ]?\d{2}){1,3}(?!\d)',q)}
 
 
+def registration_text(data):
+    rows=data['rows']
+    period=rows[0]['period'] if len(rows)==1 else rows[0]['period']+' 至 '+rows[-1]['period']
+    amount=f"{data['total']:,} 辆" if data['total'] is not None else '月份不完整，不计算合计'
+    return f"泰国 {data['model']} {period} 新车登记量：{amount}。登记量不等于销量。"
+
+
 def quick_answer(body,rows):
     mode=mode_for(body)
     rows=admit(rows,mode)
@@ -183,6 +191,14 @@ def quick_answer(body,rows):
     prep['expanded_terms']=q[len(raw):].strip().split()
     prep['used_history']=used
     years=annual_years(q)
+    snapshot=None if codes else registrations(raw,years,names,mode,body.industry)
+    if snapshot and not re.search('销量|卖了|卖出|价格|售价|流程|材料|手续|政策|关税',raw):
+        steps.append(dict(country='泰国',topic='新车登记量',stage='月度快照',source_id=None))
+        prep['semantic_status']='off'
+        return dict(registrations=snapshot,answer=registration_text(snapshot),status='answered' if snapshot['total'] is not None else 'no_evidence',
+                    direct_answers=[],analogies=[],gaps=[],related=[],evidence=[],unreviewed_source_ids=[],
+                    model_used=False,query_preprocessing=prep,markets=names,scope_note='',exact_code=False,
+                    suggest_explore=False)
     entry=bool(re.search('出海|值得进入|进入市场|更适合|优先进入|优先考虑|哪个市场|投资机会|市场机会|如何布局|选哪个|哪国好',q))
     trend=bool(re.search('同比|与去年相比|和去年相比|比上年|比去年|趋势|增长|变化|增速|近两年|近2年|涨|降',q))
     needs_gap=bool(re.search(GAP,q,re.I))
@@ -331,7 +347,8 @@ def quick_answer(body,rows):
     prep['semantic_status']=engine
     guide=lookup_guide(q,names,codes=codes,missing_gap=missing_gap,breakdown=breakdown,
                        requested=original_metrics,policy=policy,answered=bool(ids),mode=mode)
-    return dict(lookup_guide=guide,related=related,answer='\n'.join(a['text'] for a in answers),status='answered' if ids else 'no_evidence',
+    if snapshot:snapshot['summary']=registration_text(snapshot)
+    return dict(registrations=snapshot,lookup_guide=guide,related=related,answer='\n'.join(a['text'] for a in answers),status='answered' if ids else 'no_evidence',
         direct_answers=answers,analogies=[],gaps=list(dict.fromkeys(notes)),evidence=[evidence[i] for i in ids],
         unreviewed_source_ids=[i for i in ids if evidence[i].get('reviewStatus')!='已人工复核'],
         model_used=False,query_preprocessing=prep,markets=names,scope_note=scope_note if answers else '',
@@ -379,6 +396,9 @@ def assist(body,rows):
     from .qa_service import answer_question
     quick=quick_answer(body,rows)
     if body.strategy=='lookup':return quick
+    if quick.get('registrations'):
+        quick['notice']='登记数据来自本地月表，未调用模型。'
+        return quick
     if quick['unsupported_breakdown']:
         quick['notice']='缺少对应统计口径，未调用模型。'
         return quick
