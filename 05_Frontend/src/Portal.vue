@@ -166,6 +166,8 @@ function logout(){
 .review-pages{display:flex;gap:8px;padding:22px 3% 0}
 .review-pages button{padding:9px 16px;border:1px solid #dce7ed;border-radius:8px;background:white;color:#425b69;cursor:pointer}
 .review-pages button[aria-pressed=true]{background:#e4f2f7;color:#076686;font-weight:600}
+.voyage-home .recent button{border:1px solid #dbe6eb;background:white;color:#17455a;border-radius:10px;padding:14px;margin-bottom:8px;cursor:pointer}
+.voyage-home .recent button:hover{border-color:#1685a6}
 .voyage-layout{min-height:100dvh;display:grid;grid-template-columns:230px minmax(0,1fr);background:#fafbfc;color:#172e3b}
 .voyage-sidebar{position:sticky;top:0;height:100dvh;box-sizing:border-box;display:flex;flex-direction:column;padding:25px 15px 18px;background:#fff;border-right:1px solid #e1e9ed;overflow:auto}
 .voyage-sidebar .voyage-brand{appearance:none;display:inline-flex;align-items:center;gap:7px;align-self:flex-start;margin:0 0 26px 5px;padding:5px 8px;background:transparent;border:0;border-radius:8px;color:#172e3b;font-size:30px;font-weight:800;line-height:1.15;letter-spacing:-.06em}

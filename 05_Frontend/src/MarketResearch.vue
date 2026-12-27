@@ -1,5 +1,7 @@
 <script setup>
-import {watch} from 'vue'
+import {watch,inject} from 'vue'
+import {countryBrief} from './countryBrief'
+const workspace=inject('workspace')
 import {modeNames} from './reviewLabels'
 import {ref,computed,onMounted,onBeforeUnmount,nextTick} from 'vue'
 import * as echarts from 'echarts/core'
@@ -17,6 +19,7 @@ const year=defineModel('marketYear',{default:()=>new Date().getFullYear()-1})
 const data=ref(null),scale=ref(50),plot=ref(),busy=ref(false),error=ref(''),notice=ref(''),selected=ref(null)
 let chart,observer,disposed=false
 const params=()=>({industry:props.scan.industry,countries:props.scan.countries,review_mode:props.scan.review_mode,year:year.value,scale:scale.value})
+const brief=computed(()=>countryBrief(data.value,props.target,modeNames[props.scan.review_mode]))
 const cells=computed(()=>data.value?.markets.flatMap(m=>m.cells).filter(Boolean)||[])
 const plan=computed(()=>data.value?.plan||[])
 const fmt=v=>v==null?'—':v.toLocaleString('zh-CN')
@@ -94,6 +97,7 @@ onMounted(load);onBeforeUnmount(()=>{disposed=true;clear()})
 
  </template>
  <div class="chart-tools" v-if="!maintenance">
+ <button class="brief" v-if="brief" :disabled="changed||busy" @click="workspace.draft(null,brief.text,brief.title)">整理{{target}}市场简报 →</button>
  <details  class="research-fold"><summary>针对图表提问</summary>
  <AnalysisAgent :mode="mode" v-if="data.markets[0]?.history" :scan="scan" :admin="admin" :data="data" :changed="changed" @point="show" @reload="$emit('refresh')"/>
 
@@ -142,6 +146,8 @@ onMounted(load);onBeforeUnmount(()=>{disposed=true;clear()})
 </div>
 </template>
 <style scoped>
+.brief{background:white;color:#126380;border:1px solid #ccdae2;border-radius:8px;padding:9px 14px;cursor:pointer;margin-bottom:12px}
+.brief:disabled{color:#789;cursor:default}
 .ev-study{color:#183449;min-width:0}.ev-study header,.task,.rank,.ev-study label{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.ev-study header,.task{justify-content:space-between}.ev-study h2,.ev-study h3{margin:0;letter-spacing:0}.ev-study h3{font-size:19px}.ev-study section{border:1px solid #dfe7eb;padding:22px;border-radius:16px;margin:18px 0;background:white;min-width:0}.ev-study p,.ev-study small{color:#587083;line-height:1.75;font-size:14px}.ev-study select,.ev-study button{padding:7px 10px;border-radius:8px;background:#eaf5fa;color:#106486;border:0;cursor:pointer}.ev-study .warn{background:#fff0d9;color:#934500}.rank,.task{padding:12px 0;border-bottom:1px solid #edf1f3;font-size:14px}.rank b,.task b{width:84px}.rank div{flex:1;background:#eaf1f4;border-radius:8px;min-width:75px}.rank i{display:block;background:#147a96;border-radius:8px;height:12px}.rank span{width:175px;text-align:right}.ev-study table{width:100%;text-align:center;font-size:14px;min-width:580px}.ev-study td,.ev-study th{padding:10px 5px;border-bottom:1px solid #edf1f3}.ev-study summary{cursor:pointer}.veil{position:fixed;inset:0;background:#10273966;z-index:2200;display:grid;place-items:center}.veil section{width:min(520px,90vw);max-height:80vh;overflow:auto}.ev-study button:disabled{opacity:.5;cursor:default}
 .sensitivity{padding:16px 0}.sensitivity h4{margin:0}.sensitivity button{margin:0 8px 8px 0}.sensitivity button[aria-pressed=true]{color:white;background:#156483}
 .ranking-panel{margin-top:18px}.ev-study summary{cursor:pointer;font-weight:600;padding:10px 0}
