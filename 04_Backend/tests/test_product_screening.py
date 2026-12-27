@@ -420,6 +420,11 @@ def test_historical_scenario_only_for_standard_directory(index,ordinary,agreemen
         url = ENDPOINT + ('?directory=true' if directory else '')
         return c.post(url,json=payload(index,review_mode=mode,**fields)).raise_for_status().json()
     result = query('standard')
+    info = result['classification']
+    assert info['products']['870380']['id']=='hs22-870380'
+    assert set(info['coverage'])=={'MFN','NON-MFN'}
+    assert 'classification' not in query('strict')
+    assert 'classification' not in query('standard',business='当地生产投资')
     ref = result['reference_schedule']
     assert ref['usage']=='historical_comparison_only'
     assert (ref['ordinary']['percent'],ref['acfta']['percent'])==(ordinary,agreement)

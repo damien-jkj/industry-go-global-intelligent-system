@@ -49,3 +49,16 @@
 ## 验证
 
 在 04_Backend 执行 `.venv/bin/python -m pytest -q tests/test_tariff_pipeline.py`。在[独立预览](REPRODUCE.md)上运行 [浏览器测试](../05_Frontend/tests/enterprise.cjs)，同时验证管理员看板、企业报告、权限隔离及已阅筛选。浏览器测试只应针对临时库执行。
+
+## 商品初筛用 WTO 参考快照
+
+[WTO STANDARD 文档](https://ttd.wto.org/en/api-docs/ttd-standard)中的两份参考表用于整车进口初筛。它们与独立更新的 IDB 通知记录分开展示。
+
+| 来源 | 保留内容 | 用途 |
+| --- | --- | --- |
+| `/reference/hs-products` | HS22 的 870380、870360、870370 标识及中文短标签 | 区分仅电驱动与两类插电混动。六位码不能决定八位税号 |
+| `/reference/data-availability/overall` | 泰国、印尼 MFN 与 NON-MFN 各自最近有来源的年份及来源标记 | 说明资料时效。NON-MFN 有数据不代表对中国适用优惠 |
+
+在 04_Backend 设置环境变量 `WTO_TTD_KEY` 后，运行 `.venv/bin/python scripts/wto_reference.py`，或用 `--csv hs-products.csv overall.csv` 加载两份原始下载。脚本并行下载，检查代码、年份、来源与冲突后原子替换 `data/wto_reference.json`，保存原文件摘要和日期。中文短标签由项目维护。刷新后重启 API。该快照不参与关税计算，也不随定时 IDB 通知任务刷新。
+
+本次核对时，关税变动清单未列出泰国和印尼。暂不下载两国的 HS 六位变动表。后续可先查 `/tariff-actions/inventory`，覆盖目标市场后再核对中国伙伴和 870380 的变动。变动均值、成员承诺税率和申报时实际适用税率应分别处理。

@@ -52,9 +52,15 @@ const next=computed(()=>{
  if(!car.value)return props.form.type==='battery'
   ? ['电池需单独归类','向供应商确认电池形态与用途，再请承运人确认运输要求。']
   : ['先确定散件申报方式','将分批装箱清单及装配方案交给报关方，确认按成套还是分件申报。']
- if(has('ID-TRADE-API-2025'))return ['先确认进口商能否转售','请印尼进口商出示一般进口商资格（API-U）。生产型进口商（API-P）自用物资原则上不得转售。']
- if(has('TH-DLT-EV-TYPE-2565'))return ['试销前先查车型批准','进口销售的 M1 乘用车（至少四轮，含驾驶员不超过 9 座）在公告范围内。请车厂确认批准文件覆盖拟售配置。']
- return ['先确认当地准入要求','请进口方按车型和预计申报日期查询商品税号、税率及登记要求。']
+ if(has('ID-TRADE-API-2025'))return [
+  '优先接洽有整车转售经验的印尼进口商',
+  '当地转售要先看进口资格。筛选能提供一般进口商资格（API-U）和车辆登记方案的渠道。',
+  '若对方只有生产自用资格（API-P），先暂停转售洽谈。资格和登记路径明确后，再比较落地成本。']
+ if(has('TH-DLT-EV-TYPE-2565'))return [
+  '值得先接洽能办理车型批准的泰国进口商',
+  '至少四轮、含驾驶员不超过 9 座的 M1 乘用车，进口试销也要核对电驱系统型式批准。',
+  '车厂能提供覆盖拟售配置的批准文件时，再比较渠道报价。若缺少文件，先让进口商估算补测费用和周期。']
+ return ['先核实车型准入，再决定是否接洽渠道','请车厂整理车型参数和试验报告，按目的地查询批准和登记条件。']
 })
 const thai=props.country==='泰国'
 const currency=thai?'泰铢':'印尼盾'
@@ -75,20 +81,24 @@ const diff=computed(()=>Math.abs(props.schedule.ordinary.percent-props.schedule.
  <div class="lead">
   <strong>{{next[0]}}</strong>
   <span>{{next[1]}}</span>
+  <p v-if="next[2]">{{next[2]}}</p>
  </div>
- <section v-if="schedule?.verification" class="block quote">
+ <slot v-if="schedule" name="classification">
+  <p v-if="coverage" class="wto">
+   <a href="https://ttd.wto.org/en/api-docs/ttd-standard" target="_blank" rel="noopener noreferrer">WTO 税则通知 ↗</a>
+   · {{coverage.latest_year?'最近收录 '+coverage.latest_year+' 年':'暂无已通知年份'}}<template v-if="coverage.target_year&&coverage.target_flag!=='Yes'">，未确认 {{coverage.target_year}} 年覆盖</template>。仅说明国家年度覆盖，不能确定本车税率。
+   <small>{{coverage.stale?'上次成功同步':'同步'}} {{coverage.checked}}</small>
+  </p>
+ </slot>
+ <details v-if="schedule?.verification" class="block quote">
+  <summary>已有询盘，核对进口税率与报价</summary>
   <div class="head"><h3>报价前还需确认进口税率</h3>
    <a :href="schedule.verification.portal_url" target="_blank" rel="noopener noreferrer">{{schedule.verification.portal}} ↗</a>
   </div>
   <p class="codes">候选税号（2022 年税表）<span v-for="c in schedule.codes" :key="c.code">　<b>{{c.code.replaceAll('.','')}}</b> {{c.description}}</span></p>
   <p>{{form.document==='available'?'已有原产文件，需确认协定资格。':'原产资格未确认，先按无优惠方案询价。'}}</p>
   <RateVerification compact :guide="schedule.verification"/>
-  <p v-if="coverage" class="wto">
-   <a href="https://ttd.wto.org/en/api-docs/ttd-standard" target="_blank" rel="noopener noreferrer">WTO 税则通知 ↗</a>
-   · {{coverage.latest_year?'最近收录 '+coverage.latest_year+' 年':'暂无已通知年份'}}<template v-if="coverage.target_year&&coverage.target_flag!=='Yes'">，未确认 {{coverage.target_year}} 年覆盖</template>。仅说明国家年度覆盖，不能确定本车税率。
-   <small>{{coverage.stale?'上次成功同步':'同步'}} {{coverage.checked}}</small>
-  </p>
- </section>
+ </details>
  <section v-if="mit||has('BOI-REFRESH-2025')" class="block">
   <h3>投资激励与时间节点</h3>
   <div class="figures">
@@ -98,8 +108,8 @@ const diff=computed(()=>Math.abs(props.schedule.ordinary.percent-props.schedule.
   </div>
   <p v-if="mit">40% 仅适用于该项额外激励。泰国制造证明（MiT）须在免税期满前提交，最迟为 2027 年最后一个工作日。</p>
  </section>
- <section class="block">
-  <div class="head"><h3>材料准备清单</h3><b data-progress>{{checked.length}} / {{materials.length}}</b></div>
+ <details class="block materials">
+  <summary>材料准备清单<b data-progress>{{checked.length}} / {{materials.length}}</b></summary>
   <progress :value="checked.length" :max="materials.length" aria-label="材料准备进度"/>
   <table aria-label="材料准备清单">
    <thead><tr><th scope="col">核对事项</th><th scope="col">准备什么</th><th scope="col">找谁获取</th></tr></thead>
@@ -111,7 +121,7 @@ const diff=computed(()=>Math.abs(props.schedule.ordinary.percent-props.schedule.
    </tbody>
   </table>
   <p>仅供自查，切换条件或离开页面后重置。</p>
- </section>
+ </details>
  <details v-if="schedule" class="block cost">
   <summary>按 2022 年历史税表试算单车关税<span class="tag">不用于当前报价</span></summary>
   <p>候选税目 {{schedule.codes.map(c=>c.code).join(' / ')}}　·　仅计算进口关税，不含其他税费</p>
@@ -148,8 +158,13 @@ const diff=computed(()=>Math.abs(props.schedule.ordinary.percent-props.schedule.
 .plan .wto{font-size:12px}
 .wto small{font-size:inherit;margin-left:6px}
 .plan [role=alert]{color:#973c0b}
-.cost summary{cursor:pointer;color:#086885;font-weight:600}
-.cost summary::marker{font-size:12px}
+details.block{padding:0 18px}
+details.block[open]{padding-bottom:16px}
+details.block summary{cursor:pointer;color:#086885;font-weight:600;padding:11px 0}
+details.block summary::marker{font-size:12px}
+.materials summary b{margin-left:12px;font-variant-numeric:tabular-nums}
+.plan .lead p{font-size:14px;color:#25475c}
+.plan p.wto{margin:0}
 .tag{margin-left:14px;font-weight:400;font-size:13px;color:#8c5014;background:#fff4e5;padding:3px 9px;border-radius:5px}
 .price{margin-top:14px;flex-wrap:wrap}
 .price input,.price button{border:1px solid #bfd1da;background:#fff;border-radius:7px;font:inherit;padding:7px 12px}

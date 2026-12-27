@@ -1,4 +1,5 @@
 <script setup>
+import ProductScope from './ProductScope.vue'
 import AccessPlan from './AccessPlan.vue'
 import {policyHighlight} from './policyHighlights'
 import RegistrationSteps from './RegistrationSteps.vue'
@@ -91,7 +92,11 @@ async function check(){
  <p v-if="busy" role="status">正在核对商品和适用条件…</p>
  <p v-if="error" role="alert">{{error}}</p>
  <div v-if="result&&!changed">
-  <AccessPlan v-if="scan.review_mode==='standard'" :country="country" :form="form" :documents="directory" :schedule="result.reference_schedule" :coverage="result.wto_coverage"/>
+  <AccessPlan v-if="scan.review_mode==='standard'" :country="country" :form="form" :documents="directory" :schedule="result.reference_schedule" :coverage="result.wto_coverage">
+   <template v-if="result.classification" #classification>
+    <ProductScope :info="result.classification" :country="country" :coverage="result.wto_coverage"/>
+   </template>
+  </AccessPlan>
   <section v-else class="check-plan">
    <h3>{{investment?'投资前先核对什么？':'报价前先核对什么？'}}</h3>
    <p class="boundary">{{investment?result.boundary:result.vehicle_brief?.decision || guidance}}</p>

@@ -15,6 +15,7 @@ from .discovery_routes import router as discovery_router
 from .academic_routes import router as academic_router
 
 DATA = Path(__file__).resolve().parents[1] / 'data' / 'sources.json'
+WTO_REFERENCE = json.loads(DATA.with_name('wto_reference.json').read_text('utf8'))
 app = FastAPI(title='Go Global Evidence API', version='0.1.0')
 app.add_middleware(CORSMiddleware, allow_origins=['http://127.0.0.1:5173','http://localhost:5173'], allow_methods=['GET','POST','PUT'], allow_headers=['Content-Type','Authorization'])
 
@@ -53,6 +54,9 @@ def screen(request: ScreeningRequest,user=Depends(current_user),directory:bool=F
         if result['has_historical_schedule']:
             result['reference_schedule'] = lookup['tariff_history']
             result['wto_coverage'] = notification_window(request.country, request.import_month)
+            result['classification'] = dict(version=WTO_REFERENCE['version'],
+                as_of=WTO_REFERENCE['as_of'], products=WTO_REFERENCE['products'],
+                coverage=WTO_REFERENCE['markets'][request.country])
         shown = {item['source_id'] for item in result['process_guides'] + result['matched']}
         by_id = {r['id']:r for r in lookup['evidence']}
         result['directory'] = [
