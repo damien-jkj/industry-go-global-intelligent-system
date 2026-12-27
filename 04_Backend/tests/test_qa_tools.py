@@ -1,0 +1,124 @@
+import json
+from unittest.mock import patch
+import httpx
+import pytest
+from app.routes import Question
+from app.qa_tools import assist
+from app.market_measures import SALES, SHARE, POINTS
+from app.decision_service import build_scan
+
+def record(sid,country,metric,unit,**data):
+    return dict(id=sid,country=country,industry='新能源汽车',title=country+metric,
+                summary='年度统计',reviewStatus='已人工复核',kind='市场数据',version=1,
+                observations=[dict(metric=metric,unit=unit,period=period,basis='统计值',value=value)
+                              for period,value in data.items()])
+
+TH=record('th','泰国',SALES,'辆',**{'2024':80400,'2025':138000})
+ID=record('id','印度尼西亚',SALES,'辆',**{'2024':40000,'2025':115300})
+MIX=[TH,ID,record('share','泰国',SHARE,'%',**{'2024':13,'2025':23}),
+     record('points','泰国',POINTS,'个',**{'2025':11900})]
+
+
+def ask(q,rows=MIX,history=(),mode='standard',strategy='lookup'):
+    messages=[dict(role=role,content=text) for item in history
+              for role,text in [('user',item),('assistant','上一轮错误数字 999999')]]
+    body=Question(question=q,country='泰国',industry='新能源汽车',strategy=strategy,
+                  review_mode=mode,history=messages)
+    return assist(body,rows)
+
+
+def test_lookup_never_calls_model(monkeypatch):
+    monkeypatch.setenv('QA_DEEPSEEK_API_KEY','synthetic')
+    with patch('app.qa_service.httpx.post',side_effect=AssertionError):
+        result=ask('2025年电动车卖了多少辆？')
+    assert '138,000 辆' in result['answer'] and result['evidence']==[dict(TH,admission='human')]
+    assert not result['model_used']
+
+
+def test_trend_share_and_comparison():
+    answer=ask('近两年市场规模趋势')['answer']
+    assert '+71.6%' in answer and '+10.00 个百分点' in answer
+    result=ask('比较泰国和印尼2025年销量')
+    assert '22,700 辆' in result['answer']
+    assert set(result['direct_answers'][0]['source_ids'])=={'th','id'}
+
+
+def test_context_retrieves_again_and_changes_topic():
+    past=['泰国2025年销量','那印尼呢？']
+    result=ask('那2024年呢？',history=past)
+    assert '40,000 辆' in result['answer'] and result['evidence']==[dict(ID,admission='human')]
+    assert '999999' not in result['answer']
+    assert '11,900 个' in ask('充电接口有多少？',history=past)['answer']
+
+
+def test_scope_country_and_evidence_modes():
+    assert '合并纯电和插混' in ask('2025 年纯电车销量')['scope_note']
+    assert not ask('比亚迪销量')['evidence']
+    assert not ask('2028 年销量')['evidence']
+    assert not ask('2025 年销量',rows=[dict(TH,reviewStatus='待人工复核')],mode='strict')['evidence']
+    assert not ask('2025 年销量',rows=[TH,record('other','泰国',SALES,'辆',**{'2025':2})])['evidence']
+    assert not ask('2025 年销量',rows=[record('units','泰国',SALES,'万辆',**{'2025':13.8})])['evidence']
+
+
+def test_real_gap_not_inferred_from_sales():
+    result=ask('供需缺口有多大？')
+    assert '缺少同产品' in result['gaps'][0]
+    scan=build_scan(['泰国'],'新能源汽车',MIX,review_mode='standard')['markets'][0]
+    assert not scan['gaps'] and len(scan['market_context'])==3
+    pair=[]
+    for role,value in [('demand',200),('supply',100)]:
+        row=record(role,'泰国','可用数量','辆',**{'2025':value})
+        row['observations'][0].update(role=role,product='乘用车',geography='泰国',coverage='全国',
+                                      comparison_key='x',quantity_basis='available_quantity')
+        pair.append(row)
+    assert '200 − 可用供给 100 = 100 辆' in ask('供需缺口',rows=pair)['answer']
+
+
+def test_tariffs_no_false_sales_and_no_automatic_escalation():
+    policy=dict(TH,id='rule',reviewStatus='待人工复核',observations=[],kind='政策公告',
+                title='优惠税率及原产资格',summary='核对原产证明。')
+    with patch('app.qa_service.httpx.post',side_effect=AssertionError):
+        result=ask('从中国出口纯电乘用车关税多少？',rows=MIX+[policy],strategy='assisted')
+    assert not result['evidence'] and result['suggest_explore']
+    assert ask('关税多少？',rows=MIX+[policy],mode='explore')['evidence']==[policy]
+
+
+@pytest.mark.parametrize('status',[200,429])
+def test_dedicated_qa_model_one_request_with_fallback(monkeypatch,status):
+    monkeypatch.setenv('LLM_ENABLED','0')
+    monkeypatch.setenv('QA_DEEPSEEK_API_KEY','synthetic')
+    response=dict(direct_answers=[dict(text='核对销量',source_ids=['th'])],analogies=[],gaps=[],tips=[])
+    resp=httpx.Response(status,request=httpx.Request('POST','https://test.invalid'),
+                        json={'choices':[{'message':{'content':json.dumps(response)}}]})
+    with patch('app.qa_service.httpx.post',return_value=resp) as request:
+        result=ask('泰国2025年销量',strategy='assisted')
+        assert request.call_count==1
+        assert request.call_args.kwargs['json']['max_tokens']==3200
+        assert result['model_used']==(status==200)
+        if status!=200:assert result['model_attempted'] and '138,000' in result['answer']
+
+
+def test_compare_table_and_growth_are_traceable():
+    answer=ask('泰国和印尼哪个更适合出海？')
+    rows=[x['measurement'] for x in answer['direct_answers'] if 'measurement' in x]
+    assert {r['market'] for r in rows}=={'泰国','印度尼西亚'}
+    assert '22,700' in answer['answer'] and '+71.6%' in answer['answer']
+    assert all(x['source_ids'] for x in answer['direct_answers'])
+
+
+def test_custom_provider_key_cannot_be_forwarded(monkeypatch):
+    monkeypatch.setenv('LLM_ENABLED','1')
+    monkeypatch.setenv('LLM_BASE_URL','https://test.invalid')
+    monkeypatch.setenv('DEEPSEEK_API_KEY','synthetic')
+    with patch('app.qa_service.httpx.post',side_effect=AssertionError):
+        result=ask('泰国销量',strategy='assisted')
+    assert not result['model_used'] and '未配置' in result['notice']
+
+
+def test_followup_retains_all_compared_years_in_either_order():
+    for years in ['2025年比2024年','2024年到2025年']:
+        past=['泰国'+years+'销量增长多少？']
+        result=ask('那印尼呢？',history=past)
+        assert '2025 年 115,300' in result['answer'] and '2024 年 40,000' in result['answer']
+        assert '2023' not in result['answer']
+        assert '2025' not in ask('那2024年呢？',history=past)['answer']

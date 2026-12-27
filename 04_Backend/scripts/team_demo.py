@@ -26,7 +26,7 @@ def build():
 
 
 def settings(live):
-    config = dict(APP_DEMO_ACCOUNTS='1', LLM_ENABLED='0', TRUST_V5='0', TRUST_PAGES='0',
+    config = dict(APP_DEMO_ACCOUNTS='1', LLM_ENABLED='0', QA_DEEPSEEK_API_KEY='', TRUST_V5='0', TRUST_PAGES='0',
                   LLM_BASE_URL='https://api.deepseek.com', LLM_MODEL='deepseek-flash',
                   DEEPSEEK_API_KEY='', DASHSCOPE_API_KEY='', QWEN_API_KEY='')
     if live:

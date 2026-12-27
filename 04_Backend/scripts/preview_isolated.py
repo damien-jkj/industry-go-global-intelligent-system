@@ -21,7 +21,7 @@ def main():
 
     # Set scope before importing services that read flags at module import time.
     with temporary_mysql() as url, patch.dict(os.environ, APP_TEST_SQLITE_URL=url,
-            APP_DEMO_ACCOUNTS='1', LLM_ENABLED='0', TRUST_V5='0', TRUST_PAGES='0'):
+            APP_DEMO_ACCOUNTS='1', LLM_ENABLED='0', QA_DEEPSEEK_API_KEY='', TRUST_V5='0', TRUST_PAGES='0'):
         import uvicorn
         from fastapi.staticfiles import StaticFiles
         from app.database import engine

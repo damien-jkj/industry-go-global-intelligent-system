@@ -60,6 +60,7 @@ class ConversationMessage(BaseModel):
 from .admission import Mode
 
 class Question(BaseModel):
+    strategy:Literal['lookup','assisted','legacy']='legacy'
     include_pending:bool=True
     review_mode:Mode|None=None
     country:str=Field(min_length=1,max_length=80)
@@ -77,12 +78,16 @@ class Question(BaseModel):
 @router.post('/qa')
 def qa(body:Question,user=Depends(current_user)):
     from .qa_service import answer_question
-    return answer_question(body,read_sources())
+    rows=read_sources()
+    if body.strategy!='legacy':
+        from .qa_tools import assist
+        return assist(body,rows)
+    return answer_question(body,rows)
 
 @router.get('/model/status')
 def status(user=Depends(current_user)):
-    from .qa_service import model_status
-    return model_status()
+    from .qa_service import model_status, qa_key
+    return dict(model_status(),qa_available=bool(qa_key()))
 
 @router.post('/sources/import-seed')
 def import_bundled_sources(user=Depends(reviewer)):

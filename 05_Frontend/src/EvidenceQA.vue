@@ -14,7 +14,28 @@ const uid=()=>`${Date.now()}-${++sequence}`
 const makeChat=(country='泰国',industry='新能源汽车',reviewMode='standard')=>({id:uid(),country,industry,reviewMode,title:'新对话',draft:'',turns:[]})
 const chats=ref([makeChat()]),activeId=ref(chats.value[0].id),request=shallowRef(null),status=ref(null),feed=ref(null),input=ref(null),copied=ref(''),showHistory=ref(false)
 const current=computed(()=>chats.value.find(c=>c.id===activeId.value)),busy=computed(()=>!!request.value)
-const examples=computed(()=>current.value.industry==='新能源汽车'?['2027 年整车出口，还是本地组装？','市场规模有多大，近两年趋势如何？','当地充电网络的覆盖情况如何？','需要关注哪些税费与认证要求？']:['这个市场的消费需求与增长趋势如何？','进入当地市场需要核验哪些资质和税费？','与周边国家相比，有哪些机会和限制？','请列出值得优先核查的信息与来源。'])
+const examples=computed(()=>[
+ '近两年市场规模和销量趋势如何？',
+ '泰国和印尼的电动乘用车销量相差多少？',
+ '公共充电接口有多少？',
+ current.value.reviewMode==='explore'?'整车进口有哪些税费和登记要求？':'供需缺口有多大？'
+])
+const canAnalyze=computed(()=>status.value?.qa_available)
+function explore(turn){
+ if(busy.value)return
+ newChat(turn.result.markets?.length===1?turn.result.markets[0]:current.value.country,current.value.industry,'explore')
+ suggest(turn.question)
+}
+function analyze(turn){
+ if(busy.value||!canAnalyze.value)return
+ if(!window.confirm('将问题、最近最多 3 轮对话和匹配资料发送给 DeepSeek，可能产生 API 费用。请避免提交敏感信息。继续本次研判？'))return
+ const chat=current.value
+ const next={id:uid(),question:turn.question,country:turn.result.markets[0],strategy:'assisted',state:'pending',result:null,error:''}
+ const index=chat.turns.indexOf(turn)
+ next.contextEnd=index
+ chat.turns.push(next)
+ run(chat,next,index)
+}
 const errorMessages={NO_STANDARD_EVIDENCE:'标准模式下未找到匹配的目标国资料，未调用模型。可切换探索模式查看待核验资料。',NO_REVIEWED_EVIDENCE:'没有匹配的目标国人工复核资料，本轮未调用模型。可调整问题或取消仅用已人工复核资料。',MODEL_NOT_CONFIGURED:'模型未配置，请在后端配置密钥并启用模型。',MODEL_TIMEOUT:'回答超时了，可以缩小问题范围后重试。',MODEL_CONNECTION_FAILED:'模型服务连接中断，请检查后端网络或代理。',MODEL_AUTH_FAILED:'模型服务认证失败，请核对后端密钥与权限。',MODEL_RATE_LIMITED:'模型服务限流或额度受限，请稍后重试。',MODEL_CONFIG_INVALID:'模型请求配置有误，请核对模型名称和参数。',MODEL_UPSTREAM_ERROR:'模型服务暂时异常，请稍后重试。',MODEL_OUTPUT_TRUNCATED:'回答超出长度限制，可以缩小范围后重试。',MODEL_RESPONSE_INVALID:'模型返回格式异常，本轮回答未展示。',MODEL_EVIDENCE_INVALID:'回答未通过引用校验，本轮内容未展示。'}
 async function check(){try{status.value=(await api.get('/model/status')).data}catch{status.value=null}}
 function scrollBottom(){nextTick(()=>{if(feed.value)feed.value.scrollTo({top:current.value.turns.length?feed.value.scrollHeight:0,behavior:current.value.turns.length?'smooth':'instant'})})}
@@ -25,16 +46,23 @@ function switchChat(id){if(busy.value)return;activeId.value=id;showHistory.value
 function changeScope(key,value){if(busy.value||current.value[key]===value)return;const c=current.value;if(c.turns.length)newChat(key==='country'?value:c.country,key==='industry'?value:c.industry,key==='reviewMode'?value:c.reviewMode);else c[key]=value}
 function source(turn,id){return turn.result?.evidence?.find(r=>r.id===id)}
 function safeUrl(url){try{const u=new URL(url);return ['https:','http:'].includes(u.protocol)?u.href:undefined}catch{return undefined}}
-function answerText(result){return [result.assessment?.conclusion,result.assessment?.rationale,...(result.assessment?.limitations||[]),...(result.recommendations||[]).map(i=>i.text+'：'+i.rationale),result.general_advice,...(result.direct_answers||[]).map(i=>i.text),...(result.analogies||[]).map(i=>i.text),...(result.gaps||[])].filter(Boolean).join('\n\n')}
+function tableItems(result){
+ const items=(result.direct_answers||[]).filter(i=>i.measurement)
+ return items.length>1?items:[]
+}
+function paragraphs(result){
+ return tableItems(result).length?result.direct_answers.filter(i=>!i.measurement):result.direct_answers
+}
+function answerText(result){return [result.notice,result.scope_note,result.assessment?.conclusion,result.assessment?.rationale,...(result.assessment?.limitations||[]),...(result.recommendations||[]).map(i=>i.text+'：'+i.rationale),result.general_advice,...(result.direct_answers||[]).map(i=>i.text),...(result.analogies||[]).map(i=>i.text),...(result.gaps||[])].filter(Boolean).join('\n\n')}
 function historyBefore(chat,index){return chat.turns.slice(0,index).filter(t=>t.state==='done').slice(-3).flatMap(t=>[{role:'user',content:t.question.slice(0,2000)},{role:'assistant',content:answerText(t.result).slice(0,2000)||'本轮没有足够依据形成结论。'}])}
 async function run(chat,turn,index){
  const active={controller:new AbortController(),chat,turn};request.value=active;turn.state='pending';turn.error='';scrollBottom()
- try{const {data}=await askQuestion({review_mode:chat.reviewMode,country:chat.country,industry:chat.industry,question:turn.question,history:historyBefore(chat,index)},{signal:active.controller.signal});if(request.value===active){turn.result=data;turn.state='done'}}
+ try{const {data}=await askQuestion({strategy:turn.strategy||'lookup',review_mode:chat.reviewMode,country:turn.country||chat.country,industry:chat.industry,question:turn.question,history:historyBefore(chat,index)},{signal:active.controller.signal});if(request.value===active){turn.result=data;turn.state='done'}}
  catch(e){if(request.value!==active)return;turn.state='error';const detail=e.response?.data?.detail;turn.error=e.response?.status===401?'登录已失效，请重新登录。':errorMessages[detail?.code]||(e.code==='ECONNABORTED'?'等待回答超时，请检查后端后重试。':!e.response?'无法连接后端，请确认服务正在运行。':'回答生成失败，请稍后重试。');if(detail?.request_id)turn.error+=` 错误编号：${detail.request_id}`}
  finally{if(request.value===active){request.value=null;scrollToTurn(turn.id);nextTick(()=>input.value?.focus({preventScroll:true}))}}
 }
 function submit(){const chat=current.value,q=chat.draft.trim();if(!q||busy.value)return;const turn={id:uid(),question:q,state:'pending',result:null,error:''};chat.turns.push(turn);if(chat.turns.length===1)chat.title=q.slice(0,28);chat.draft='';resizeInput();run(chat,turn,chat.turns.length-1)}
-function retry(turn){if(busy.value)return;run(current.value,turn,current.value.turns.indexOf(turn))}
+function retry(turn){if(busy.value)return;if(turn.strategy==='assisted'&&!window.confirm('重新请求 DeepSeek 可能产生 API 费用，继续吗？'))return;run(current.value,turn,turn.contextEnd??current.value.turns.indexOf(turn))}
 function stop(){const active=request.value;if(!active)return;request.value=null;active.turn.state='cancelled';active.controller.abort();scrollBottom()}
 function onKey(e){if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();submit()}}
 function suggest(q){current.value.draft=q;resizeInput();nextTick(()=>input.value?.focus())}
@@ -57,37 +85,54 @@ onMounted(check);onBeforeUnmount(stop)
    <el-select filterable :model-value="current.country" aria-label="问答目标国家" :disabled="busy" @update:model-value="v=>changeScope('country',v)"><el-option v-for="c in countryNames" :key="c" :label="c" :value="c"/></el-select>
    <el-select :model-value="current.industry" aria-label="问答行业" :disabled="busy" @update:model-value="v=>changeScope('industry',v)"><el-option v-for="i in ['新能源汽车']" :key="i" :label="i" :value="i"/></el-select>
    <EvidenceMode :model-value="current.reviewMode" :disabled="busy" @update:model-value="v=>changeScope('reviewMode',v)"/>
-   <span class="connection-state" :class="{ready:status?.enabled&&status?.key_configured}"><i/>{{status?.enabled&&status?.key_configured?'模型已配置':status?'模型未就绪':'未读取模型状态'}}</span>
+   <span class="connection-state" :class="{ready:canAnalyze}"><i/>{{canAnalyze?'资料直查 · 可选 AI 研判':status?'资料直查 · 模型未启用':'正在读取服务状态'}}</span>
   </div>
    <div class="chat-header-actions"><button class="chat-icon" :disabled="busy" title="刷新模型状态" aria-label="刷新模型状态" @click="check"><RefreshCw :size="16"/></button><button class="mobile-new chat-icon" :disabled="busy" aria-label="新建对话" @click="newChat()"><Plus :size="19"/></button></div>
   </header>
   <div ref="feed" class="chat-feed" role="log" aria-label="对话消息" :aria-busy="busy">
-   <div v-if="!current.turns.length" class="chat-welcome"><div class="welcome-symbol"><Sparkles :size="28"/></div><p>有依据地探索新市场</p><h1>今天想研究什么？</h1><span>{{current.country}} · {{current.industry}}</span><div class="chat-suggestions"><button v-for="q in examples" :key="q" @click="suggest(q)">{{q}}<ArrowUp :size="16"/></button></div></div>
+   <div v-if="!current.turns.length" class="chat-welcome"><div class="welcome-symbol"><Sparkles :size="28"/></div><p>从已入库资料中查找依据</p><h1>想了解哪个市场？</h1><span>{{current.country}} · {{current.industry}}</span><div class="chat-suggestions"><button v-for="q in examples" :key="q" @click="suggest(q)">{{q}}<ArrowUp :size="16"/></button></div></div>
    <div v-else class="chat-transcript">
     <article v-for="(turn,index) in current.turns" :key="turn.id" :data-turn-id="turn.id" class="chat-turn">
-     <div class="chat-user"><span class="chat-sr">你：</span><p>{{turn.question}}</p></div>
+     <div class="chat-user"><span class="chat-sr">你：</span><p>{{turn.question}}<small v-if="turn.strategy==='assisted'"> · AI 研判</small></p></div>
      <div class="chat-assistant"><div class="assistant-avatar" aria-hidden="true">远</div><div class="assistant-body">
       <div v-if="turn.state==='pending'" class="chat-thinking" role="status"><Search :size="16"/><span>正在检索依据与组织回答</span><i/><i/><i/></div>
       <div v-else-if="turn.state==='cancelled'" class="chat-interrupted"><p>已停止等待本轮回答。</p><small>模型端请求可能继续处理，本轮不计入追问上下文。</small><button v-if="index===current.turns.length-1" class="chat-action" :disabled="busy" @click="retry(turn)"><RefreshCw :size="14"/>重新生成</button></div>
       <div v-else-if="turn.state==='error'" class="chat-failure" role="alert"><p>{{turn.error}}</p><button v-if="index===current.turns.length-1" class="chat-action" :disabled="busy" @click="retry(turn)"><RefreshCw :size="14"/>重试本轮</button></div>
       <template v-else-if="turn.result">
        <p v-if="turn.result.unreviewed_source_ids?.length" role="note" style="color:#895311">本次引用中有 {{turn.result.unreviewed_source_ids.length}} 份资料未经人工复核，请对照原文。</p>
+       <p v-if="turn.result.notice" class="lookup-notice" role="status">{{turn.result.notice}}</p>
+       <p v-if="turn.result.scope_note" class="lookup-notice">{{turn.result.scope_note}}</p>
        <AIJudgment :result="turn.result"/>
        <div v-if="turn.result.general_advice" class="chat-answer-section"><h2>通用分析</h2><small>未检索到可引用依据，以下内容基于模型知识。</small><p>{{turn.result.general_advice}}</p></div>
-       <div v-if="turn.result.direct_answers?.length" class="chat-answer-section"><h2>依据支持的回答</h2><div v-for="(item,n) in turn.result.direct_answers" :key="n" class="answer-paragraph"><p>{{item.text}}</p><div class="citation-row"><a v-for="id in item.source_ids" :key="id" :href="safeUrl(source(turn,id)?.url)" target="_blank" rel="noopener noreferrer" :title="`${source(turn,id)?.title||id} · ${source(turn,id)?.reviewStatus||''}`"><BookOpen :size="12"/>{{source(turn,id)?.title||id}}<span>↗</span></a></div></div></div>
+       <component v-if="turn.result.direct_answers?.length" :is="turn.result.assessment?'details':'div'" :class="turn.result.assessment?'chat-detail':'chat-answer-section'">
+        <summary v-if="turn.result.assessment"><BookOpen :size="14"/>展开逐条依据与引用<ChevronDown :size="14"/></summary>
+        <h2 v-else>依据支持的回答</h2><div v-if="tableItems(turn.result).length" class="lookup-table" tabindex="0" role="region" aria-label="年度指标对照">
+        <table><thead><tr><th>市场</th><th>指标与来源</th><th>年度数值</th><th v-if="tableItems(turn.result).some(i=>i.measurement.change)">同比变化</th></tr></thead>
+        <tbody><tr v-for="item in tableItems(turn.result)" :key="item.text">
+         <th scope="row">{{item.measurement.market}}</th>
+         <td><a v-for="id in item.source_ids" :key="id" :title="source(turn,id)?.title" :href="safeUrl(source(turn,id)?.url)" target="_blank" rel="noopener noreferrer">{{item.measurement.metric}} ↗</a></td>
+         <td><div v-for="v in item.measurement.values" :key="v.year"><small>{{v.year}} 年</small> <strong>{{v.amount}}</strong></div></td>
+         <td v-if="tableItems(turn.result).some(i=>i.measurement.change)">{{item.measurement.change||'—'}}</td>
+        </tr></tbody></table>
+       </div><div v-for="(item,n) in paragraphs(turn.result)" :key="n" class="answer-paragraph"><p>{{item.text}}</p><div class="citation-row"><a v-for="id in item.source_ids" :key="id" :href="safeUrl(source(turn,id)?.url)" target="_blank" rel="noopener noreferrer" :title="`${source(turn,id)?.title||id} · ${source(turn,id)?.reviewStatus||''}`"><BookOpen :size="12"/>{{source(turn,id)?.title||id}}<span>↗</span></a></div></div></component>
        <div v-if="turn.result.analogies?.length" class="chat-answer-section"><h2>跨国与综合研究参考</h2><small>同主题参考，不作为目标国法规或税率依据。</small><div v-for="(item,n) in turn.result.analogies" :key="n" class="answer-paragraph"><p>{{item.text}}</p><div class="citation-row"><a v-for="id in item.source_ids" :key="id" :href="safeUrl(source(turn,id)?.url)" target="_blank" rel="noopener noreferrer">{{source(turn,id)?.country}} · {{source(turn,id)?.title||id}} ↗</a></div></div></div>
-       <div v-if="turn.result.gaps?.length" class="chat-answer-section chat-gaps"><h2>仍需核查</h2><ul><li v-for="(gap,n) in turn.result.gaps" :key="n">{{gap}}</li></ul></div>
-       <p v-if="!turn.result.assessment&&!turn.result.recommendations?.length&&!turn.result.general_advice&&!turn.result.direct_answers?.length&&!turn.result.analogies?.length" class="chat-empty-answer">本轮尚无足够依据支持结论，可以补充产品、年份或缩小问题范围。</p>
+       <div v-if="turn.result.gaps?.length" class="chat-answer-section chat-gaps"><h2>{{turn.result.model_used?'仍需核查':'口径与限制'}}</h2><ul><li v-for="(gap,n) in turn.result.gaps" :key="n">{{gap}}</li></ul></div>
+       <p v-if="!turn.result.assessment&&!turn.result.recommendations?.length&&!turn.result.general_advice&&!turn.result.direct_answers?.length&&!turn.result.analogies?.length&&!turn.result.gaps?.length" class="chat-empty-answer">本轮尚无足够依据支持结论，可以补充产品、年份或缩小问题范围。</p>
        <details v-if="turn.result.query_preprocessing" class="chat-detail chat-preprocessing"><summary><Search :size="14"/>问题解析 <span>本地规则预处理</span><ChevronDown :size="14"/></summary><p>识别主题：{{turn.result.query_preprocessing.topics.join('、')||'未识别明确主题'}}</p><p v-if="turn.result.query_preprocessing.keywords.length">检索关键词：{{turn.result.query_preprocessing.keywords.join('、')}}</p><p v-if="turn.result.query_preprocessing.years.length">提问年份：{{turn.result.query_preprocessing.years.join('、')}}（不代表资料数据期）</p><p v-if="turn.result.query_preprocessing.term_expansions.length">术语扩展：{{turn.result.query_preprocessing.term_expansions.map(t=>t.term+' → '+t.search_term).join('；')}}</p><small>{{turn.result.query_preprocessing.used_history?'本轮为短追问，检索参考了上一轮问题主题。':'按本轮问题识别检索主题。'}} 原始提问保留用于回答，预处理不额外调用模型。</small></details>
        <details v-if="turn.result.tips?.length" class="chat-detail chat-tips"><summary><Sparkles :size="14"/>温馨提示 <span>{{turn.result.tips.length}} 项</span><ChevronDown :size="14"/></summary><QAGuidance :tips="turn.result.tips" :sources="turn.result.evidence||[]" requested/></details>
-       <details v-if="turn.result.evidence?.length" class="chat-detail chat-sources"><summary><BookOpen :size="14"/>来源与资料版本 <span>{{turn.result.evidence.length}} 条</span><ChevronDown :size="14"/></summary><article v-for="r in turn.result.evidence" :key="r.id"><a :href="safeUrl(r.url)" target="_blank" rel="noopener noreferrer">{{r.title}} ↗</a><small>{{r.id}} · {{r.country}} · 版本 {{r.version||1}} · {{reviewLabel(r)}}</small><p>{{r.period}}</p><p>{{r.scope}}</p><ResearchDetails :record="r"/></article></details>
-       <div class="chat-answer-footer"><button class="chat-action" @click="copy(turn)"><Check v-if="copied===turn.id" :size="14"/><Copy v-else :size="14"/>{{copied===turn.id?'已复制':'复制'}}</button><button v-if="index===current.turns.length-1" class="chat-action" :disabled="busy" @click="retry(turn)"><RefreshCw :size="14"/>重新生成</button><small>{{turn.result.model_used?'模型已生成 · 引用分区已校验':'未调用模型'}}</small></div><small v-if="turn.copyError" role="status">{{turn.copyError}}</small>
+       <details v-if="turn.result.evidence?.length" class="chat-detail chat-sources"><summary><BookOpen :size="14"/>来源与资料版本 <span>{{turn.result.evidence.length}} 条</span><ChevronDown :size="14"/></summary><article v-for="r in turn.result.evidence" :key="r.id"><a :href="safeUrl(r.url)" target="_blank" rel="noopener noreferrer">{{r.title}} ↗</a><small>{{r.id}} · {{r.country}} · 版本 {{r.version||1}} · {{reviewLabel(r)}}</small><p>{{r.period}}</p><p>{{r.scope}}</p><p v-if="r.summary">{{r.summary}}</p><ResearchDetails :record="r"/></article></details>
+       <div v-if="index===current.turns.length-1" class="lookup-actions">
+        <button v-if="turn.result.suggest_explore" :disabled="busy" @click="explore(turn)">在探索模式重新提问 ↗</button>
+        <button v-if="canAnalyze && turn.strategy!=='assisted' && !turn.result.suggest_explore && turn.result.markets?.length===1" :disabled="busy" @click="analyze(turn)">用 DeepSeek 进一步研判 · {{turn.result.markets[0]}}</button>
+        <button v-if="turn.result.direct_answers?.length && turn.result.markets?.length===1 && ['泰国','印度尼西亚'].includes(turn.result.markets[0])" :disabled="busy" @click="suggest(turn.result.markets[0]==='泰国'?'那印尼呢？':'那泰国呢？')">{{turn.result.markets[0]==='泰国'?'那印尼呢？':'那泰国呢？'}}</button>
+       </div>
+       <div class="chat-answer-footer"><button class="chat-action" @click="copy(turn)"><Check v-if="copied===turn.id" :size="14"/><Copy v-else :size="14"/>{{copied===turn.id?'已复制':'复制'}}</button><button v-if="index===current.turns.length-1" class="chat-action" :disabled="busy" @click="retry(turn)"><RefreshCw :size="14"/>重新生成</button><small>{{turn.result.model_used?'模型已生成 · 已核对引用编号':turn.result.model_attempted?'模型未返回可用结果':'资料直查 · 未调用模型'}}<template v-if="turn.result.model_usage?.total_tokens"> · {{turn.result.model_usage.total_tokens.toLocaleString()}} tokens</template></small></div><small v-if="turn.copyError" role="status">{{turn.copyError}}</small>
       </template>
      </div></div>
     </article>
    </div>
   </div>
-  <div class="chat-composer-wrap"><form class="chat-composer" @submit.prevent="submit"><label class="chat-sr" for="chat-question">输入出海问题</label><textarea id="chat-question" ref="input" v-model="current.draft" rows="1" maxlength="2000" placeholder="向远航提问，或继续追问…" :disabled="busy" @input="resizeInput" @keydown="onKey"/><div class="composer-bottom"><span>{{busy?'正在生成回答…':'Enter 发送 · Shift + Enter 换行'}}</span><button v-if="busy" type="button" class="chat-send chat-stop" aria-label="停止等待" title="停止等待本次回答" @click="stop"><Square :size="16" fill="currentColor"/></button><button v-else type="submit" class="chat-send" :disabled="!current.draft.trim()" aria-label="发送消息"><ArrowUp :size="19"/></button></div></form><p class="chat-footnote">Enter 发送 · Shift + Enter 换行 · 请核对引用与适用日期</p></div>
+  <div class="chat-composer-wrap"><form class="chat-composer" @submit.prevent="submit"><label class="chat-sr" for="chat-question">输入出海问题</label><textarea id="chat-question" ref="input" v-model="current.draft" rows="1" maxlength="2000" placeholder="向远航提问，或继续追问…" :disabled="busy" @input="resizeInput" @keydown="onKey"/><div class="composer-bottom"><span>{{busy?'正在生成回答…':'Enter 发送 · Shift + Enter 换行'}}</span><button v-if="busy" type="button" class="chat-send chat-stop" aria-label="停止等待" title="停止等待本次回答" @click="stop"><Square :size="16" fill="currentColor"/></button><button v-else type="submit" class="chat-send" :disabled="!current.draft.trim()" aria-label="发送消息"><ArrowUp :size="19"/></button></div></form><p class="chat-footnote">默认查询已入库资料，不实时联网。{{canAnalyze?'单个市场可按需使用 AI 研判。':'当前仅使用本地资料。'}}</p></div>
  </div>
 </section>
 </template>
@@ -238,4 +283,16 @@ onMounted(check);onBeforeUnmount(stop)
 @media(max-width:900px){.evidence-chat{height:calc(100dvh - 100px);min-height:340px}.chat-header{min-height:64px;padding:12px 18px;gap:10px;flex-wrap:wrap}.chat-brand{flex:1}.chat-brand strong{font-size:18px}.chat-header-actions{order:2}.chat-scope{order:3;flex-basis:100%;margin:0;padding:0 0 0 3px;gap:8px}.chat-scope :deep(.el-select){width:138px}.chat-scope :deep(.el-select:nth-child(2)){width:150px}.connection-state{display:none}.chat-model{display:inline}.chat-transcript{padding:27px 25px 14px}.chat-composer-wrap{padding:10px 24px 12px}.chat-composer{padding:12px 13px 12px 18px;border-radius:17px}.chat-footnote{font-size:9px}}
 @media(max-width:600px){.chat-header{padding:11px 12px;gap:8px}.chat-brand{gap:5px}.chat-brand strong{font-size:17px}.chat-model{display:none}.chat-scope :deep(.el-select){width:124px}.chat-scope :deep(.el-select:nth-child(2)){width:144px}.chat-scope :deep(.el-select__wrapper){font-size:12px;min-height:32px}.chat-transcript{padding:25px 18px 10px}.chat-composer-wrap{padding:9px 16px 12px}.chat-composer{padding:10px 11px 10px 16px;column-gap:8px;grid-template-columns:minmax(0,1fr) 32px}.chat-composer textarea{font-size:14px;min-height:29px}.composer-bottom .chat-send{width:32px;height:32px}.chat-footnote{font-size:8px}.evidence-chat .chat-history{width:255px}}
 
+.lookup-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.lookup-actions button{padding:8px 12px;border-radius:9px;border:1px solid #c7dae4;background:#f5fafc;color:#155878;font-size:13px}
+.lookup-actions button:hover{background:#e4f1f7}
+.lookup-notice{line-height:1.7;color:#895311;background:#fff8ec;padding:12px;border-radius:9px}
+.lookup-table{max-width:100%;overflow-x:auto;margin:12px 0 18px}
+.lookup-table table{width:100%;border-collapse:collapse;font-size:13px;color:#28414e;line-height:1.8}
+.lookup-table th,.lookup-table td{padding:10px 12px;text-align:left;border:1px solid #dce7ec;font-weight:400}
+.lookup-table thead th{background:#eff6fa;font-weight:600;white-space:nowrap}
+.lookup-table td div{white-space:nowrap}
+.lookup-table a{color:#106486;display:block}
+.lookup-table small{color:#5c7481;margin-right:6px}
+.lookup-table tbody tr:nth-child(even){background:#f9fbfc}
 </style>
