@@ -44,7 +44,7 @@
 .venv/bin/python scripts/tariff_sync.py --refresh --feed wto-idb
 ```
 
-使用[官方 API 文档](https://ttd.wto.org/en/api-docs)中的 GET /ttd-standard/reference/data-availability/wto-idb，仅在 api.wto.org 上附加订阅头，不跟随携带凭证的重定向。可用同一接口的原始 CSV 经 `--file` 导入。只保留 C764、C360 两国 Tariffs 行的年度及覆盖标志，不把 Imports 当成关税。没有密钥时定时任务跳过 WTO。匿名连通实测返回 401，授权响应尚未实测，CSV 解析与鉴权隔离已用模拟响应测试。
+使用[官方 API 文档](https://ttd.wto.org/en/api-docs)中的 GET /ttd-standard/reference/data-availability/wto-idb，仅在 api.wto.org 上附加订阅头，不跟随携带凭证的重定向。可用同一接口的原始 CSV 经 `--file` 导入。只保留 C764、C360 两国 Tariffs 行的年度及覆盖标志，不把 Imports 当成关税。没有密钥时定时任务跳过 WTO。2026-12-27 实测匿名请求返回 401，使用 STANDARD 订阅返回 200。调度器自动入库与独立请求的 CSV 哈希及两国年度标志一致。泰国 2026 年为 Yes，印尼 2026 年为 N/A。N/A 不代表税率为零。
 
 ## 验证
 
