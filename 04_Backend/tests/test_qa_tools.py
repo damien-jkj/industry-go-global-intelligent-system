@@ -184,3 +184,16 @@ def test_thailand_snapshot_rejects_duplicate_month():
     from scripts.import_th_registrations import extract
     with pytest.raises(ValueError,match='MG4'):
         extract(b'period,model_id,brand_id,units\n'+b'2025-01,mg-mg4,mg,1113\n'*2)
+
+
+def test_default_trend_prompt_has_calculations_and_preserves_table(monkeypatch):
+    monkeypatch.setenv('QA_DEEPSEEK_API_KEY','synthetic')
+    response=dict(direct_answers=[dict(text='销量与份额同步增长',source_ids=['th','share'])],
+                  analogies=[],gaps=[],tips=[])
+    with patch('app.qa_service.model_json',return_value=response) as model:
+        r=ask('近两年市场规模和销量趋势如何？',strategy='assisted')
+    assert model.call_count==1 and r['model_used']
+    prompt=json.loads(model.call_args.args[0][1]['content'])
+    assert prompt['annual_calculations']==r['annual_metrics']
+    assert len(r['annual_metrics'])==2 and '71.6%' in str(r['annual_metrics'])
+    assert {ref['id'] for ref in r['evidence']}=={'th','share'}

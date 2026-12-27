@@ -21,7 +21,7 @@ const examples=computed(()=>[
  current.value.country==='泰国'?'MG4 和 AION UT 分别卖多少钱？':current.value.country==='印度尼西亚'?'比亚迪海豚各版本的售价是多少？':'公共充电接口有多少？',
  current.value.reviewMode==='explore'?'整车如何上牌？需要哪些检测？':'供需缺口有多大？'
 ])
-const semantic=ref(true)
+const semantic=ref(true), preferAI=ref(true), checking=ref(true)
 const canAnalyze=computed(()=>status.value?.qa_available)
 function explore(turn){
  if(busy.value)return
@@ -39,7 +39,7 @@ function analyze(turn){
  run(chat,next,index)
 }
 const errorMessages={NO_STANDARD_EVIDENCE:'标准模式下未找到匹配的目标国资料，未调用模型。可切换探索模式查看待核验资料。',NO_REVIEWED_EVIDENCE:'没有匹配的目标国人工复核资料，本轮未调用模型。可调整问题或取消仅用已人工复核资料。',MODEL_NOT_CONFIGURED:'模型未配置，请在后端配置密钥并启用模型。',MODEL_TIMEOUT:'回答超时了，可以缩小问题范围后重试。',MODEL_CONNECTION_FAILED:'模型服务连接中断，请检查后端网络或代理。',MODEL_AUTH_FAILED:'模型服务认证失败，请核对后端密钥与权限。',MODEL_RATE_LIMITED:'模型服务限流或额度受限，请稍后重试。',MODEL_CONFIG_INVALID:'模型请求配置有误，请核对模型名称和参数。',MODEL_UPSTREAM_ERROR:'模型服务暂时异常，请稍后重试。',MODEL_OUTPUT_TRUNCATED:'回答超出长度限制，可以缩小范围后重试。',MODEL_RESPONSE_INVALID:'模型返回格式异常，本轮回答未展示。',MODEL_EVIDENCE_INVALID:'回答未通过引用校验，本轮内容未展示。'}
-async function check(){try{status.value=(await api.get('/model/status')).data}catch{status.value=null}}
+async function check(){checking.value=true;try{status.value=(await api.get('/model/status')).data}catch{status.value=null}finally{checking.value=false}}
 function scrollBottom(){nextTick(()=>{if(feed.value)feed.value.scrollTo({top:current.value.turns.length?feed.value.scrollHeight:0,behavior:current.value.turns.length?'smooth':'instant'})})}
 function scrollToTurn(id){nextTick(()=>{const el=feed.value?.querySelector(`[data-turn-id="${id}"]`);if(el)feed.value.scrollTo({top:el.getBoundingClientRect().top-feed.value.getBoundingClientRect().top+feed.value.scrollTop-22,behavior:'smooth'})})}
 function resizeInput(){nextTick(()=>{if(input.value){input.value.style.height='auto';input.value.style.height=Math.min(input.value.scrollHeight,160)+'px'}})}
@@ -49,6 +49,7 @@ function changeScope(key,value){if(busy.value||current.value[key]===value)return
 function source(turn,id){return turn.result?.evidence?.find(r=>r.id===id)}
 function safeUrl(url){try{const u=new URL(url);return ['https:','http:'].includes(u.protocol)?u.href:undefined}catch{return undefined}}
 function tableItems(result){
+ if(result.annual_metrics?.length)return result.annual_metrics
  const items=(result.direct_answers||[]).filter(i=>i.measurement)
  return items.length>1?items:[]
 }
@@ -64,11 +65,11 @@ function answerText(result,includeReading=false){return [result.notice,result.sc
 function historyBefore(chat,index){return chat.turns.slice(0,index).filter(t=>t.state==='done').slice(-3).flatMap(t=>[{role:'user',content:t.question.slice(0,2000)},{role:'assistant',content:answerText(t.result).slice(0,2000)||'本轮没有足够依据形成结论。'}])}
 async function run(chat,turn,index){
  const active={controller:new AbortController(),chat,turn};request.value=active;turn.state='pending';turn.error='';scrollBottom()
- try{const {data}=await askQuestion({semantic:!turn.strategy && !!status.value?.semantic_available && semantic.value,strategy:turn.strategy||'lookup',review_mode:chat.reviewMode,country:turn.country||chat.country,industry:chat.industry,question:turn.question,history:historyBefore(chat,index)},{signal:active.controller.signal});if(request.value===active){turn.result=data;turn.state='done'}}
+ try{const {data}=await askQuestion({semantic:!!status.value?.semantic_available && semantic.value,strategy:turn.strategy||'lookup',review_mode:chat.reviewMode,country:turn.country||chat.country,industry:chat.industry,question:turn.question,history:historyBefore(chat,index)},{signal:active.controller.signal});if(request.value===active){turn.result=data;turn.state='done'}}
  catch(e){if(request.value!==active)return;turn.state='error';const detail=e.response?.data?.detail;turn.error=e.response?.status===401?'登录已失效，请重新登录。':errorMessages[detail?.code]||(e.code==='ECONNABORTED'?'等待回答超时，请检查后端后重试。':!e.response?'无法连接后端，请确认服务正在运行。':'回答生成失败，请稍后重试。');if(detail?.request_id)turn.error+=` 错误编号：${detail.request_id}`}
  finally{if(request.value===active){request.value=null;scrollToTurn(turn.id);nextTick(()=>input.value?.focus({preventScroll:true}))}}
 }
-function submit(){const chat=current.value,q=chat.draft.trim();if(!q||busy.value)return;const turn={id:uid(),question:q,state:'pending',result:null,error:''};chat.turns.push(turn);if(chat.turns.length===1)chat.title=q.slice(0,28);chat.draft='';resizeInput();run(chat,turn,chat.turns.length-1)}
+function submit(){const chat=current.value,q=chat.draft.trim();if(!q||busy.value||checking.value)return;const turn={id:uid(),question:q,strategy:canAnalyze.value&&preferAI.value?'assisted':'lookup',state:'pending',result:null,error:''};chat.turns.push(turn);if(chat.turns.length===1)chat.title=q.slice(0,28);chat.draft='';resizeInput();run(chat,turn,chat.turns.length-1)}
 function retry(turn){if(busy.value)return;if(turn.strategy==='assisted'&&!window.confirm('重新请求 DeepSeek 可能产生 API 费用，继续吗？'))return;run(current.value,turn,turn.contextEnd??current.value.turns.indexOf(turn))}
 function stop(){const active=request.value;if(!active)return;request.value=null;active.turn.state='cancelled';active.controller.abort();scrollBottom()}
 function onKey(e){if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();submit()}}
@@ -95,7 +96,7 @@ onMounted(check);onBeforeUnmount(stop)
    <label v-if="status?.semantic_available" class="semantic-toggle" title="只查当前资料范围，按语义和关键词补充阅读线索，不调用付费模型">
     <input v-model="semantic" type="checkbox" :disabled="busy">语义补查
    </label>
-   <span class="connection-state" :class="{ready:canAnalyze}"><i/>{{canAnalyze?'资料直查 · 可选 AI 研判':status?'资料直查 · 模型未启用':'正在读取服务状态'}}</span>
+   <span class="connection-state" :class="{ready:canAnalyze}"><i/>{{checking?'正在读取服务状态':canAnalyze?(preferAI?'DeepSeek 智能分析':'资料直查'):status?'资料直查 · 模型未启用':'状态读取失败 · 资料直查'}}</span>
   </div>
    <div class="chat-header-actions"><button class="chat-icon" :disabled="busy" title="刷新模型状态" aria-label="刷新模型状态" @click="check"><RefreshCw :size="16"/></button><button class="mobile-new chat-icon" :disabled="busy" aria-label="新建对话" @click="newChat()"><Plus :size="19"/></button></div>
   </header>
@@ -103,7 +104,7 @@ onMounted(check);onBeforeUnmount(stop)
    <div v-if="!current.turns.length" class="chat-welcome"><div class="welcome-symbol"><Sparkles :size="28"/></div><p>从已入库资料中查找依据</p><h1>想了解哪个市场？</h1><span>{{current.country}} · {{current.industry}}</span><div class="chat-suggestions"><button v-for="q in examples" :key="q" @click="suggest(q)">{{q}}<ArrowUp :size="16"/></button></div></div>
    <div v-else class="chat-transcript">
     <article v-for="(turn,index) in current.turns" :key="turn.id" :data-turn-id="turn.id" class="chat-turn">
-     <div class="chat-user"><span class="chat-sr">你：</span><p>{{turn.question}}<small v-if="turn.strategy==='assisted'"> · AI 研判</small></p></div>
+     <div class="chat-user"><span class="chat-sr">你：</span><p>{{turn.question}}<small v-if="turn.strategy==='assisted'"> · 智能分析模式</small></p></div>
      <div class="chat-assistant"><div class="assistant-avatar" aria-hidden="true">远</div><div class="assistant-body">
       <div v-if="turn.state==='pending'" class="chat-thinking" role="status"><Search :size="16"/><span>正在检索依据与组织回答</span><i/><i/><i/></div>
       <div v-else-if="turn.state==='cancelled'" class="chat-interrupted"><p>已停止等待本轮回答。</p><small>模型端请求可能继续处理，本轮不计入追问上下文。</small><button v-if="index===current.turns.length-1" class="chat-action" :disabled="busy" @click="retry(turn)"><RefreshCw :size="14"/>重新生成</button></div>
@@ -187,7 +188,15 @@ onMounted(check);onBeforeUnmount(stop)
     </article>
    </div>
   </div>
-  <div class="chat-composer-wrap"><form class="chat-composer" @submit.prevent="submit"><label class="chat-sr" for="chat-question">输入出海问题</label><textarea id="chat-question" ref="input" v-model="current.draft" rows="1" maxlength="2000" placeholder="向远航提问，或继续追问…" :disabled="busy" @input="resizeInput" @keydown="onKey"/><div class="composer-bottom"><span>{{busy?'正在生成回答…':'Enter 发送 · Shift + Enter 换行'}}</span><button v-if="busy" type="button" class="chat-send chat-stop" aria-label="停止等待" title="停止等待本次回答" @click="stop"><Square :size="16" fill="currentColor"/></button><button v-else type="submit" class="chat-send" :disabled="!current.draft.trim()" aria-label="发送消息"><ArrowUp :size="19"/></button></div></form><p class="chat-footnote">默认查询已入库资料，不实时联网。{{canAnalyze?'单个市场可按需使用 AI 研判。':'当前仅使用本地资料。'}}</p></div>
+  <div class="chat-composer-wrap"><form class="chat-composer" @submit.prevent="submit"><label class="chat-sr" for="chat-question">输入出海问题</label><textarea id="chat-question" ref="input" v-model="current.draft" rows="1" maxlength="2000" placeholder="向远航提问，或继续追问…" :disabled="busy" @input="resizeInput" @keydown="onKey"/><div class="composer-bottom"><span>{{busy?'正在生成回答…':'Enter 发送 · Shift + Enter 换行'}}</span><button v-if="busy" type="button" class="chat-send chat-stop" aria-label="停止等待" title="停止等待本次回答" @click="stop"><Square :size="16" fill="currentColor"/></button><button v-else type="submit" class="chat-send" :disabled="checking||!current.draft.trim()" aria-label="发送消息"><ArrowUp :size="19"/></button></div></form><div class="chat-footnote">
+   <label v-if="canAnalyze">回答方式
+    <select v-model="preferAI" aria-label="回答方式" :disabled="busy||checking">
+     <option :value="true">智能分析 · DeepSeek</option>
+     <option :value="false">资料直查 · 免费</option>
+    </select>
+   </label>
+   {{checking?'正在检查模型配置…':canAnalyze&&preferAI?'发送时将问题、最多三轮对话及匹配资料交给 DeepSeek，可能产生费用。请勿输入敏感信息。':'仅查本地资料，不调用付费模型。'}}
+  </div></div>
  </div>
 </section>
 </template>
@@ -371,4 +380,6 @@ onMounted(check);onBeforeUnmount(stop)
 .month-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;margin:10px 0}
 .month-grid div{background:white;padding:6px 12px;border:1px solid #dae6eb;border-radius:6px}
 .month-grid small{margin:0}.registration-data a{font-size:12px;display:inline-block;margin-right:12px}
+.chat-footnote{color:#486173;font-size:12px}
+.chat-footnote select{padding:5px 8px;margin:0 8px 0 4px;color:#125571;border:1px solid #b9d1de;background:white;border-radius:6px}
 </style>

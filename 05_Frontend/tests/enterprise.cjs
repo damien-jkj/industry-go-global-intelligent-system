@@ -58,6 +58,8 @@ async function verify(browser) {
   await page.getByRole("button",{name:"重试",exact:true}).waitFor()
   await request('auth/me','GET',()=>page.getByRole('button',{name:'重试',exact:true}).click())
   await restoreAccount('enterprise')
+  // Simulate the configured UI against the isolated server, which has no API key.
+  await page.route('**/api/model/status',route=>route.fulfill({json:{qa_available:true}}),{times:1})
   await nav('智能问答')
   async function lookup(question){
     await page.fill('#chat-question',question)
@@ -66,6 +68,19 @@ async function verify(browser) {
     await page.locator('.chat-turn').last().locator('.chat-answer-footer').waitFor()
     return answer
   }
+  const mode=page.getByLabel('回答方式',{exact:true})
+  await mode.waitFor()
+  assert.equal(await mode.inputValue(),'true')
+  const strategies=[]
+  const observe=req=>{if(req.url()===origin+'/api/qa')strategies.push(req.postDataJSON().strategy)}
+  page.on('request',observe)
+  const fallback=await lookup('近两年市场规模和销量趋势如何？')
+  assert.match(fallback.notice,/未配置/)
+  await mode.selectOption('false')
+  await lookup('泰国2025年销量')
+  page.off('request',observe)
+  assert.deepEqual(strategies,['assisted','lookup'])
+  console.log('PASS default assisted, no-key fallback and explicit free lookup')
   assert.match((await lookup('泰国2025年电动车卖了多少辆？')).answer,/138,000/)
   assert.match((await lookup('那印尼呢？')).answer,/115,300/)
   assert.match((await lookup('泰国和印尼哪个更适合出海？')).answer,/22,700/)

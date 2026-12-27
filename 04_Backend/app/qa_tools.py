@@ -411,15 +411,27 @@ def assist(body,rows):
     if len(quick['evidence'])>5:
         quick['notice']='本题匹配超过 5 份资料。已保留完整直查结果，请按主题拆分问题后再进行模型研判。'
         return quick
+    if len(quick['markets'])==1 and quick['markets']!=[body.country]:
+        body=body.model_copy(update={'country':quick['markets'][0]})
     if quick['markets']!=[body.country]:
-        quick['notice']='已按问题中的市场直查。模型研判一次聚焦一个市场，请先在上方选择对应国家。'
+        quick['notice']='已按问题中的市场直查。跨市场对比使用资料直查，可选择单一市场继续研判。'
         return quick
     try:
-        result=answer_question(body,rows,require_target_evidence=True)
+        annual=[item for item in quick['direct_answers'] if item.get('measurement')]
+        result=answer_question(body,rows,require_target_evidence=True,annual=annual)
         if not result.get('direct_answers') and quick['direct_answers']:
             quick['model_attempted']=True
             quick['notice']='模型未提供可引用的直接回答，保留资料直查结果。'
             return quick
+        result['markets']=quick['markets']
+        result['related']=quick['related']
+        result['scope_note']=quick['scope_note']
+        if annual:
+            result['annual_metrics']=annual
+            ids={sid for item in annual for sid in item['source_ids']}
+            refs=result['evidence']+[r for r in quick['evidence'] if r['id'] in ids]
+            result['evidence']=list({r['id']:r for r in refs}.values())
+            result['unreviewed_source_ids']=[r['id'] for r in result['evidence'] if r.get('reviewStatus')!='已人工复核']
         result['query_preprocessing']=quick['query_preprocessing']
         return result
     except HTTPException as exc:
