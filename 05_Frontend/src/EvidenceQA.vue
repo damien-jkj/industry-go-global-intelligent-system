@@ -61,7 +61,7 @@ function visibleNotes(result){
  const notes=result.gaps||[]
  return result.related?.length ? notes.filter(note=>!note.startsWith('没有找到能直接回答这个问题的资料')) : notes
 }
-function answerText(result,includeReading=false){return [result.notice,result.scope_note,result.assessment?.conclusion,result.assessment?.rationale,...(result.assessment?.limitations||[]),...(result.recommendations||[]).map(i=>i.text+'：'+i.rationale),result.general_advice,...(result.direct_answers||[]).map(i=>i.text),...(result.analogies||[]).map(i=>i.text),...visibleNotes(result),...(includeReading && result.registrations ? [result.registrations.summary||result.answer,result.registrations.credit,result.registrations.source,result.registrations.license] : []),...(includeReading && result.lookup_guide ? ['查找建议（非直接依据） '+result.lookup_guide.text,...result.lookup_guide.links.map(l=>l.label+' '+(safeUrl(l.url)||''))] : []),...(includeReading && result.related||[]).map(r=>'相关资料（仅供阅读） '+r.title+' '+(safeUrl(r.url)||''))].filter(Boolean).join('\n\n')}
+function answerText(result,includeReading=false){return [result.notice,result.scope_note,result.assessment?.conclusion,result.assessment?.rationale,...(result.assessment?.limitations||[]),...(result.recommendations||[]).map(i=>i.text+'：'+i.rationale),result.general_advice,...(result.direct_answers||[]).map(i=>i.text),...(result.analogies||[]).map(i=>i.text),...(includeReading?result.annual_metrics||[]:[]).map(i=>i.text),...visibleNotes(result),...(includeReading && result.registrations ? [result.registrations.summary||result.answer,result.registrations.credit,result.registrations.source,result.registrations.license] : []),...(includeReading && result.lookup_guide ? ['查找建议（非直接依据） '+result.lookup_guide.text,...result.lookup_guide.links.map(l=>l.label+' '+(safeUrl(l.url)||''))] : []),...(includeReading && result.related||[]).map(r=>'相关资料（仅供阅读） '+r.title+' '+(safeUrl(r.url)||''))].filter(Boolean).join('\n\n')}
 function historyBefore(chat,index){return chat.turns.slice(0,index).filter(t=>t.state==='done').slice(-3).flatMap(t=>[{role:'user',content:t.question.slice(0,2000)},{role:'assistant',content:answerText(t.result).slice(0,2000)||'本轮没有足够依据形成结论。'}])}
 async function run(chat,turn,index){
  const active={controller:new AbortController(),chat,turn};request.value=active;turn.state='pending';turn.error='';scrollBottom()
@@ -115,9 +115,7 @@ onMounted(check);onBeforeUnmount(stop)
        <p v-if="turn.result.scope_note" class="lookup-notice">{{turn.result.scope_note}}</p>
        <AIJudgment :result="turn.result"/>
        <div v-if="turn.result.general_advice" class="chat-answer-section"><h2>通用分析</h2><small>未检索到可引用依据，以下内容基于模型知识。</small><p>{{turn.result.general_advice}}</p></div>
-       <component v-if="turn.result.direct_answers?.length" :is="turn.result.assessment?'details':'div'" :class="turn.result.assessment?'chat-detail':'chat-answer-section'">
-        <summary v-if="turn.result.assessment"><BookOpen :size="14"/>展开逐条依据与引用<ChevronDown :size="14"/></summary>
-        <h2 v-else>依据支持的回答</h2><div v-if="tableItems(turn.result).length" class="lookup-table" tabindex="0" role="region" aria-label="年度指标对照">
+       <div v-if="tableItems(turn.result).length" class="lookup-table" tabindex="0" role="region" aria-label="年度指标对照">
         <table><thead><tr><th>市场</th><th>指标与来源</th><th>年度数值</th><th v-if="tableItems(turn.result).some(i=>i.measurement.change)">同比变化</th></tr></thead>
         <tbody><tr v-for="item in tableItems(turn.result)" :key="item.text">
          <th scope="row">{{item.measurement.market}}</th>
@@ -126,6 +124,9 @@ onMounted(check);onBeforeUnmount(stop)
          <td v-if="tableItems(turn.result).some(i=>i.measurement.change)">{{item.measurement.change||'—'}}</td>
         </tr></tbody></table>
        </div>
+       <component v-if="turn.result.direct_answers?.length && (paragraphs(turn.result).length || turn.result.direct_answers.some(i=>i.retail))" :is="turn.result.assessment?'details':'div'" :class="turn.result.assessment?'chat-detail':'chat-answer-section'">
+        <summary v-if="turn.result.assessment"><BookOpen :size="14"/>展开逐条依据与引用<ChevronDown :size="14"/></summary>
+        <h2 v-else-if="!tableItems(turn.result).length">依据支持的回答</h2>
        <LookupRetail v-for="entry in turn.result.direct_answers.filter(i=>i.retail)" :key="entry.source_ids[0]" :page="source(turn,entry.source_ids[0])"/>
        <div v-for="(item,n) in paragraphs(turn.result)" :key="n" class="answer-paragraph">
         <div v-if="item.topic" class="retrieved-topic"><strong>{{item.topic}}</strong><small v-if="item.via">根据「{{item.via}}」资料补查</small></div>

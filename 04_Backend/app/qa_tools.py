@@ -5,6 +5,7 @@ from datetime import date
 from .admission import admit, mode_for
 from .decision_service import valid_metric, comparable_gaps, metric_role
 from .markets import ISO
+from .qa_pipeline import EvidenceBundle, common_period
 from .qa_guidance import lookup_guide
 from .th_registrations import lookup as registrations
 from .qa_retrieval import MODELS, expanded, topics_for, research, retail, price_request
@@ -215,7 +216,7 @@ def quick_answer(body,rows):
         scope_note='未单独筛出指定动力类型。下列乘用车统计合并纯电和插混，仅供市场规模参考。'
     if needs_gap:scope_note='供需差额要用同口径的需求量减去可用供给量。下列销量仅供参考。'
     # A separate model-price question does not narrow national market statistics.
-    clauses=re.split('[，,。?？;；]',raw)
+    clauses=re.split(r'[，,。?？;；、]|(?:和|以及)(?=(?:MG\s*4|AION|埃安|海豚|比亚迪).{0,10}(?:售价|标价|价格))',raw,flags=re.I)
     metric_scope=' '.join(c for c in clauses if not price_request(c) or intents(expanded(c)))
     original_metrics=requested.copy()
     missing_gap=False
@@ -270,8 +271,13 @@ def quick_answer(body,rows):
                 notes.append(country+'缺少同产品、时期、地区和覆盖范围的需求量与可用供给量。销量只能说明已成交规模。可在市场详查的供需缺口页用订单与可交付数量试算。')
             for g in pairs[:3]:
                 answers.append(dict(text=f"{country} {g['period']} {g['product']}（{g['geography']}，{g['coverage']}）需求 {g['demand']:,} − 可用供给 {g['supply']:,} = {g['difference']:,} {g['unit']}。",source_ids=g['source_ids']))
+        period=years
+        if trend and not years and len(names)==1:
+            period=common_period(metrics,requested)
+            if not period and len(requested)>1:
+                notes.append('各指标没有共同的完整连续两年。请按各项实际年份查看，不宜直接比较变化。')
         for name in requested:
-            item,values,note=annual_answer(country,metrics,name,years,trend)
+            item,values,note=annual_answer(country,metrics,name,period,trend)
             steps.append(dict(country=country,topic=name,stage='年度统计' if item else '未匹配',
                               source_id=item['source_ids'][0] if item else None))
             if note:notes.append(note)
@@ -304,6 +310,19 @@ def quick_answer(body,rows):
                 else:
                     notes.append('以上为资料摘要。报价前请核对生效期、商品归类、原产资格及具体适用条件。')
                     if re.search('关税|免税|零税|原产|E证|Form E',q,re.I):scope_note='现有条目可用于核查优惠条件，不能据此确定本次进口的适用关税率。'
+    # One bounded local supplement for a passenger-car entry decision.
+    if (entry and len(names)==1 and not years and not codes and not policy
+            and not price_request(q) and not breakdown and SALES in comparison
+            and re.search('小型车|两厢车|乘用车|通勤车',q) and not re.search('商用|二手|电池出口',q)):
+        seen={sid for item in answers for sid in item['source_ids']}
+        offers,_=retail('在售车型',names[0],mode)
+        for page in offers[:min(2,max(0,5-len(seen)))]:
+            if page['id'] in seen or page['industry']!=body.industry:continue
+            evidence[page['id']]=page
+            answers.append(dict(text=page['title']+'\n'+page['summary'],source_ids=[page['id']],retail=True))
+            steps.append(dict(country=names[0],topic='竞品价格',stage='市场机会补查',source_id=page['id']))
+        if any(item.get('retail') for item in answers):
+            notes.append('在售车型仅作价格带参考，标价和活动价不代表当前成交价。')
     for name,items in comparison.items():
         if len(items)!=2:continue
         (a,x,s),(b,y,t)=items
@@ -417,21 +436,27 @@ def assist(body,rows):
         quick['notice']='已按问题中的市场直查。跨市场对比使用资料直查，可选择单一市场继续研判。'
         return quick
     try:
-        annual=[item for item in quick['direct_answers'] if item.get('measurement')]
-        result=answer_question(body,rows,require_target_evidence=True,annual=annual)
+        bundle=EvidenceBundle.from_lookup(quick,body)
+        annual=list(bundle.annual)
+        result=answer_question(body,rows,require_target_evidence=True,bundle=bundle)
         if not result.get('direct_answers') and quick['direct_answers']:
             quick['model_attempted']=True
             quick['notice']='模型未提供可引用的直接回答，保留资料直查结果。'
             return quick
         result['markets']=quick['markets']
+        if any(item.get('retail') for item in quick['direct_answers']):
+            result['direct_answers'].extend(item for item in quick['direct_answers'] if item.get('retail'))
+            result['gaps']=list(dict.fromkeys(result['gaps']+[g for g in quick['gaps'] if '成交价' in g]))
         result['related']=quick['related']
+        result['lookup_guide']=quick['lookup_guide']
+        if bundle.missing or any('共同的完整连续两年' in g for g in quick['gaps']):
+            result['gaps']=list(dict.fromkeys(result['gaps']+quick['gaps']))
         result['scope_note']=quick['scope_note']
         if annual:
             result['annual_metrics']=annual
-            ids={sid for item in annual for sid in item['source_ids']}
-            refs=result['evidence']+[r for r in quick['evidence'] if r['id'] in ids]
-            result['evidence']=list({r['id']:r for r in refs}.values())
-            result['unreviewed_source_ids']=[r['id'] for r in result['evidence'] if r.get('reviewStatus')!='已人工复核']
+        if bundle.records:
+            result['evidence']=list(bundle.records)
+            result['unreviewed_source_ids']=quick['unreviewed_source_ids']
         result['query_preprocessing']=quick['query_preprocessing']
         return result
     except HTTPException as exc:

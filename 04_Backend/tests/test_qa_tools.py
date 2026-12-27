@@ -197,3 +197,35 @@ def test_default_trend_prompt_has_calculations_and_preserves_table(monkeypatch):
     assert prompt['annual_calculations']==r['annual_metrics']
     assert len(r['annual_metrics'])==2 and '71.6%' in str(r['annual_metrics'])
     assert {ref['id'] for ref in r['evidence']}=={'th','share'}
+
+
+def test_frozen_annual_prompt_does_not_leak_previous_series_or_history(monkeypatch):
+    monkeypatch.setenv('QA_DEEPSEEK_API_KEY','synthetic')
+    extra=record('th','泰国',SALES,'辆',**{'2023':89000,'2024':80400,'2025':138000,'2026':200000})
+    extra['summary']='2023 年 89000 辆，2026 年 200000 辆'
+    resp=dict(direct_answers=[dict(text='2025 年销量增长 71.6%',source_ids=['th'])],analogies=[],gaps=[])
+    with patch('app.qa_service.model_json',return_value=resp) as model, patch('app.qa_service.retrieve',side_effect=AssertionError):
+        result=ask('近两年市场规模和销量趋势如何？',[extra,*MIX[1:]],history=['2023年销量'],strategy='assisted')
+    assert result['model_used']
+    payload=model.call_args.args[0][1]['content']
+    assert all(token not in payload for token in ['2023','2026','999999','89000'])
+    assert {v['year'] for item in result['annual_metrics'] for v in item['measurement']['values']}=={2024,2025}
+
+
+@pytest.mark.parametrize('claim',['2023 年销量 89,000 辆','出口签证需要核验','销量增长 71.6 个百分点','增长 99%','2024 年销量 138,000 辆'])
+def test_inconsistent_model_claim_keeps_original_table(monkeypatch,claim):
+    monkeypatch.setenv('QA_DEEPSEEK_API_KEY','synthetic')
+    resp=dict(direct_answers=[dict(text=claim,source_ids=['th'])],analogies=[],gaps=[])
+    with patch('app.qa_service.model_json',return_value=resp) as model:
+        r=ask('近两年市场规模和销量趋势如何？',strategy='assisted')
+    assert model.call_count==1 and not r['model_used'] and r['model_attempted']
+    assert '138,000' in r['answer'] and claim not in r['answer']
+
+
+def test_entry_supplement_scoped_and_free():
+    q='泰国纯电小型车市场机会如何？'
+    r=ask(q)
+    assert sum(bool(a.get('retail')) for a in r['direct_answers'])==2
+    assert not any(a.get('retail') for a in ask(q,mode='strict')['direct_answers'])
+    mixed=ask('泰国电动车市场规模、充电网络和MG4售价')
+    assert '138,000' in mixed['answer'] and '11,900' in mixed['answer'] and '669,900' in mixed['answer']
