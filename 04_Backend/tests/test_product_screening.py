@@ -382,3 +382,17 @@ def test_vehicle_evidence_country_date_and_admission():
             assert screen(c,i,**kw)['vehicle_brief'] is None
     assert screen(c,1)['vehicle_brief'] is None
     assert screen(c,2,form='CKD',product_type='parts',product='整车散件')['vehicle_brief'] is None
+
+
+def test_thai_investment_screen_keeps_promotions_out_of_standard_and_imports():
+    client = session('enterprise')
+    options = dict(business='当地生产投资', import_month=None)
+    standard = screen(client, review_mode='standard', **options)
+    assert not ids(standard)
+    assert '投产与登记' in {r['title'] for r in standard['checklist']}
+    assert '整车归类' not in {r['title'] for r in standard['checklist']}
+    policies = {'BOI-GUIDE-2026-MIT','BOI-GUIDE-2026-EV-STANDARDS','BOI-REFRESH-2025'}
+    assert policies <= ids(screen(client, **options))
+    assert not policies & ids(screen(client))
+    assert not policies & ids(screen(client, 1, **options))
+    assert not policies & ids(screen(client, 2, **options))

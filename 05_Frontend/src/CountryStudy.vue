@@ -3,7 +3,7 @@ import ProductScreen from './ProductScreen.vue'
 import EvidenceMode from './EvidenceMode.vue'
 import {modeNames, curationLabel, reviewLabel} from './reviewLabels'
 import {computed,onMounted,reactive,ref,watch} from 'vue'
-import {ShieldCheck,ChartNoAxesCombined,ScanLine,Sparkles,ArrowUpRight,Download,RefreshCw} from 'lucide-vue-next'
+import {ShieldCheck,ScanLine,Sparkles,ArrowUpRight,Download,RefreshCw} from 'lucide-vue-next'
 import {api,backendMode} from './api'
 import {countries,regions} from './countries'
 import AIJudgment from './AIJudgment.vue'
@@ -80,17 +80,19 @@ onMounted(()=>applyContext(props.context))
 <template>
 <main class="decision-studio">
 
+ <button v-if="entry && context?.from==='评估'" class="return-study" @click="emit('navigate','评估')">← 返回市场机会评估</button>
  <header class="studio-heading">
   <h1>{{maintenance?'指标维护':entry?'商品准入':'国别分析'}}</h1>
   <template v-if="scan&&!maintenance">
    <label>目标市场 <select v-model="activeCountry" aria-label="目标市场" :disabled="busy||aiBusy||changed">
     <option v-for="c in scan.countries" :key="c">{{c}}</option>
    </select></label>
+   <button v-if="entry" class="studio-outline" @click="emit('navigate','国别分析')">查看{{activeCountry}}国别分析</button>
    <button class="studio-primary" :disabled="changed||busy||aiBusy||!active" @click="openReport">编制{{activeCountry}}报告</button>
   </template>
  </header>
  <details ref="filters" class="lab-options">
-  <summary>{{scan?.countries.length>3?scan.countries.length+' 个市场':scan?.countries.join('、') || '选择市场'}}　·　{{modeNames[scan?.review_mode || draft.review_mode]}}<span v-if="scan?.focus">　·　{{scan.focus}}</span>　 <b>{{changed?'应用新条件需重新扫描':'调整范围与关注点'}}</b></summary>
+  <summary>{{entry?'筛查设置':scan?.countries.length>3?scan.countries.length+' 个市场':scan?.countries.join('、') || '选择市场'}}　·　{{modeNames[scan?.review_mode || draft.review_mode]}}<span v-if="scan?.focus">　·　{{scan.focus}}</span>　 <b>{{changed?'应用新条件需重新扫描':entry?'调整市场和资料范围':'调整范围与关注点'}}</b></summary>
  <section class="studio-filter">
   <div class="studio-filter-bottom"><div style="display:flex;flex:1;gap:10px;flex-wrap:wrap;align-items:center">
 <select aria-label="快速选择市场" style="padding:9px;border:1px solid #cbd9df;border-radius:8px" :disabled="busy||aiBusy" @change="e=>{const r=e.target.value;draft.countries=r==='重点市场'?[...featured]:countries.filter(c=>r==='全部市场'||c.region===r).map(c=>c.name);e.target.value=''}">
@@ -104,10 +106,10 @@ onMounted(()=>applyContext(props.context))
  <p v-if="error" class="studio-error" role="alert">{{error}} <button @click="runScan">重试</button></p><p v-if="changed" class="studio-note" role="status">研究条件已变更，当前仍显示上次扫描；点击“开始扫描”更新。</p>
 
  <div v-if="scan && active" class="studio-body">
-  <div class="lab-switch" v-if="!maintenance">
+  <div class="lab-switch" v-if="!maintenance && marketPage">
    <button @click="emit('navigate',context?.from||'决策实验室')">← 返回{{context?.from==='评估'?'市场机会评估':'全球市场洞察'}}</button>
-   <button v-if="marketPage" @click="emit('navigate','商品准入')"><ShieldCheck :size="18"/>核查{{activeCountry}}商品准入 →</button>
-   <button v-else @click="emit('navigate','国别分析')"><ChartNoAxesCombined :size="18"/>查看{{activeCountry}}国别分析</button>
+   <button @click="emit('navigate','商品准入')"><ShieldCheck :size="18"/>核查{{activeCountry}}商品准入 →</button>
+
    <small>报告范围　{{activeCountry}} · {{reportYear}} 年</small>
   </div>
   <MarketResearch v-show="marketPage" v-model:marketYear="reportYear" :key="scan.generated_at" :scan="scan" :admin="admin && maintenance" :maintenance="maintenance" :target="activeCountry" :changed="changed" @source="openSource" @refresh="runScan">
@@ -171,7 +173,7 @@ onMounted(()=>applyContext(props.context))
   <template v-else>
      <ProductScreen v-if="!marketPage" :country="activeCountry" :scan="scan" :changed="changed" :result="screening" :form="productForm" @edit="patch=>productForm={...productForm,...patch}" @result="value=>screening=value"/>
   </template>
-  <footer class="lab-export"><small>扫描于 {{new Date(scan.generated_at).toLocaleString('zh-CN')}} · 使用已入库资料</small>
+  <footer v-if="!entry" class="lab-export"><small>扫描于 {{new Date(scan.generated_at).toLocaleString('zh-CN')}} · 使用已入库资料</small>
    <button class="studio-outline" :disabled="busy||changed" @click="exportPack"><Download :size="16"/>导出研究记录</button>
   </footer>
  </div>
@@ -193,7 +195,8 @@ onMounted(()=>applyContext(props.context))
 .gap-metrics button:hover{border-color:#126380}
 
 .decision-studio{padding:24px 32px 60px;max-width:1350px}
-.studio-heading{gap:16px;margin-bottom:12px}
+.return-study{color:#126380;background:transparent;border:0;cursor:pointer;margin-bottom:12px}
+.studio-heading{gap:16px;flex-wrap:wrap;margin-bottom:12px}
 .studio-heading h1{font-size:25px;margin-right:auto}
 .studio-heading label,.lab-export,.lab-switch,.lab-switch button{display:flex;align-items:center;gap:10px}
 .studio-heading select{padding:9px;border:1px solid #ccdae2;background:white;border-radius:8px;color:#183449;max-width:220px}

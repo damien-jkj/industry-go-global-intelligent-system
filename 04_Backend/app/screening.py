@@ -43,6 +43,7 @@ INDEX = {
     'TH-DLT-EV-TYPE-2565': ('泰国','vehicle',None,'电驱系统型式批准','2023-01',None),
     'TISI-3026-LICENCE-INDEX': ('泰国','vehicle',None,'车辆技术文件目录',None,None),
     'BOI-GUIDE-2026-EV-STANDARDS': ('泰国','vehicle','当地生产投资','整车投资项目条件',None,None),
+    'BOI-GUIDE-2026-MIT': ('泰国','vehicle','当地生产投资','本地零部件额外激励',None,None),
     'BOI-REFRESH-2025': ('泰国','vehicle','当地生产投资','本地生产与登记安排',None,None),
     'CUSTOMS-ACFTA-FORME': ('泰国',None,'一般贸易出口','协定原产证明路径',None,None),
     'RD-IMPORT-VAT-BASE': ('泰国',None,'一般贸易出口','进口增值税计税基础',None,None),
@@ -103,7 +104,16 @@ def screen_product(q, rows):
     result['process_guides'] = process_guides(local,q,INDEX) if mode == 'standard' else []
     actions = list(CHECKS[kind])
     if q.business=='当地生产投资':
-        actions.append(('项目条件','核对投资主体、当地生产工序及项目时间表，分开评估进口和投资待遇。'))
+        actions = [('项目范围','列明投资主体、建厂地点、计划产能和投产时间，区分本地制造、组装及进口环节。'),
+                   ('生产工序','列出拟在当地完成的工序、外购件及进口件，按产品整理供应商和成本清单。'),
+                   ('产品验证',CHECKS[kind][1][1])]
+        if q.country == '泰国' and kind == 'vehicle':
+            actions = [
+                ('投资申请','向泰国投资促进委员会（BOI）确认项目类别。准备投资主体、工厂选址、年产能及投产计划，标出在泰完成的工序。'),
+                ('车型技术文件','按拟在泰销售的车型，整理电驱安全、制动和碰撞试验报告，逐项标明测试标准、车型版本和报告缺口。'),
+                ('本地零部件','按供应商列出原料产地、采购价值和可提供的证明，单独核算申请本地零部件额外激励的方案。'),
+                ('投产与登记','把投产、交付和车辆登记分开排期。若考虑 EV3.5，先核实企业是否参加该计划，再核对生产承诺和登记期限。'),
+            ]
     else:
         actions.append(('原产证明',{'available':'核对证明覆盖的商品、批次和协定规则，持有文件不等于优惠合格。',
                                   'unknown':'先向供应商确认制造地和可提供的产地文件。确认前不计优惠。',
@@ -120,6 +130,8 @@ def screen_product(q, rows):
         'battery':'单独出口电池，不沿用整车税目、车辆登记条件或整车专属优惠。',
         'parts':'散件需按拆解和装配情况单独判断，不能直接沿用成车结论。',
     }
+    if q.business == '当地生产投资':
+        boundaries[kind] = '先确认项目能否申请投资优惠，再核对产品上市条件。测算基准成本时，暂不计入未经确认的激励。'
     matched,excluded,evidence=[],[],[]
     for row in allowed:
         rule=INDEX.get(row['id'])
