@@ -125,6 +125,7 @@ function logout(){
       <div class="voyage-actions">
        <button @click="navigate('决策实验室')"><Globe/><strong>浏览进口地图</strong><span>看规模、来源和月度变化</span></button>
        <button @click="navigate('评估')"><ChartNoAxesCombined/><strong>筛选潜力市场</strong><span>比较机会得分和排名稳定性</span></button>
+       <button @click="navigate('商品准入')"><ShieldCheck/><strong>核查商品准入</strong><span>查看关税、认证和原产地要求</span></button>
        <button @click="navigate('出海分析报告')"><FileText/><strong>整理研究报告</strong><span>编辑、保存版本与导出</span></button>
       </div>
       <section v-if="w.library.length" class="recent"><h2>最近保存</h2><button v-for="r in w.library.slice(0,5)" :key="r.id" @click="w.open(r.id)">{{r.title}}　·　{{new Date(r.created*1000).toLocaleDateString()}} ↗</button></section>
@@ -187,12 +188,14 @@ function logout(){
 .voyage-sidebar .voyage-brand:hover,.voyage-sidebar .voyage-logout:hover{background:#edf5f8}
 .voyage-content{min-width:0}
 .voyage-intro form{display:flex;align-items:center;flex-wrap:wrap;background:#fff;gap:8px;padding:7px;border-radius:13px;margin:24px 0 12px}.voyage-intro form input{min-width:0;flex:1 1 250px;border:none;padding:12px;font-size:15px;color:#153448}.voyage-intro form button{margin:0;background:#0b6a78;color:white}.numbers,.recent{margin-top:28px;color:#456674}.recent button{display:block;text-align:left;padding:15px 0;border-bottom:1px solid #dee9ed;width:100%}.recent h2{font-size:20px}
-.voyage-home{max-width:1110px;margin:auto;padding:clamp(20px,5vw,64px)}
+.voyage-home{max-width:1110px;margin:auto;padding:clamp(20px,5vw,64px);container-type:inline-size}
 .voyage-intro{padding:clamp(24px,5vw,64px);border-radius:20px;background:linear-gradient(120deg,#102e42,#176582);color:white}
 .voyage-intro h1{font-size:clamp(31px,5vw,54px);line-height:1.2;margin:10px 0 14px}
 .voyage-intro p{color:#daedf5;line-height:1.7}
 .voyage-intro button{margin-top:14px;background:white;color:#125571;border-radius:9px;padding:12px 16px;font-weight:650}
-.voyage-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:16px;margin-top:20px}
+.voyage-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:20px}
+@container (max-width:880px){.voyage-actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (max-width:420px){.voyage-actions{grid-template-columns:1fr}}
 .voyage-actions button{display:grid;gap:9px;justify-items:start;text-align:left;border:1px solid #dfe9ed;background:white;border-radius:14px;padding:20px}
 .voyage-actions button:hover{border-color:#7bb2c5}
 .voyage-actions span{color:#566e7a;line-height:1.6}
