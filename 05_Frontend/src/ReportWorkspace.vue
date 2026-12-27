@@ -2,8 +2,12 @@
 import {inject} from 'vue'
 import TradeReportWorkspace from './TradeReportWorkspace.vue'
 const w=inject('workspace')
+function switchReportType(type){
+ showLibrary.value=type==='library'
+ if(!showLibrary)w.reportType=type
+}
 function selectReport(value){
- if(value!=='library')showLibrary.value=false
+ showLibrary.value=false
  if(value.startsWith('trade:'))return w.open(value.slice(6))
  w.reportType='entry'
  return run(value)
@@ -111,7 +115,7 @@ function printReport(){window.print()}
  <div class="toolbar tools">
   <h1>我的研究报告</h1>
   <button v-if="!showLibrary" :disabled="busy" @click="showLibrary=true">返回报告库</button>
-  <select aria-label="报告类型" :value="showLibrary?'library':w.reportType" @change="showLibrary=$event.target.value==='library';if(!showLibrary)w.reportType=$event.target.value"  :disabled="busy">
+  <select aria-label="报告类型" :value="showLibrary?'library':w.reportType" @change="switchReportType($event.target.value)"  :disabled="busy">
    <option value="library">报告库</option>
    <option value="entry">单国准入分析</option>
    <option value="trade">市场研究与排名</option>
@@ -263,10 +267,10 @@ function printReport(){window.print()}
 .reports .toolbar select{width:min(100%,260px)}
 .reports .toolbar select[aria-label="报告类型"]{width:175px}
 .report-start .choices{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:20px 0 34px}
-.report-start button{background:white;text-align:left;color:#526d7d;border:1px solid #d9e5eb;border-radius:12px;padding:18px;line-height:1.65;cursor:pointer}
-.report-start button:hover{border-color:#1685a6}
+.reports .report-start button{height:auto;font-weight:400;background:white;text-align:left;color:#526d7d;border:1px solid #d9e5eb;border-radius:12px;padding:18px;line-height:1.65;cursor:pointer}
+.reports .report-start button:hover{border-color:#1685a6}
 .report-start b{display:block;color:#125975;font-size:16px;margin-bottom:6px}
-.report-start .record{display:grid;grid-template-columns:1fr auto auto;gap:18px;width:100%;margin:8px 0;align-items:center}
+.reports .report-start .record{display:grid;grid-template-columns:1fr auto auto;gap:18px;width:100%;margin:8px 0;align-items:center}
 .record b{margin:0}
 .reports h1{font-size:26px;letter-spacing:-.5px;margin:0}
 .reports h2{font-size:19px;margin:0 0 8px}
