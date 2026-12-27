@@ -3,7 +3,9 @@ export function summarize(periods) {
   let total=0, ev=0
   for(const [all,rows] of periods){
     total+=all
-    for(const [brand,model,n] of rows){
+    for(const [brand,rawModel,n] of rows){
+      // Some sources encode a numeric model name as a number.
+      const model=String(rawModel??'')
       ev+=n
       brands.set(brand,(brands.get(brand)||0)+n)
       const key=JSON.stringify([brand,model])

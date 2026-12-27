@@ -138,6 +138,7 @@ function printReport(){window.print()}
    <button @click="w.navigate('国别分析')"><b>国别市场简报 →</b>从市场趋势中整理年度指标和来源</button>
    <button @click="showLibrary=false;w.reportType='entry'"><b>单国准入分析 →</b>结合商品、进口时间和报价条件筛查</button>
   </div>
+  <button v-if="w.study&&!w.note" class="record" @click="showLibrary=false;w.draft(w.study)"><b>用本次评估生成报告</b></button>
   <button v-if="w.note" class="record" @click="showLibrary=false;w.reportType='trade'"><b>继续编辑　{{w.note.title}}</b></button>
   <h2 v-if="recent.length">最近保存</h2>
   <button class="record" v-for="item in recent" :key="item.value" @click="selectReport(item.value)">

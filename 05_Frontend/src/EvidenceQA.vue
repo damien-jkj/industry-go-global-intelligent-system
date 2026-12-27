@@ -1,6 +1,6 @@
 <script setup>
 import {inject,onActivated,watch} from 'vue'
-import {routeQuestion,rankingSummary} from './questionRoute'
+import {routeQuestion,registrationCountry,rankingSummary} from './questionRoute'
 import {tradeAnswer} from './trade'
 const w=inject('workspace')
 
@@ -22,7 +22,7 @@ const chats=ref([makeChat()]),activeId=ref(chats.value[0].id),request=shallowRef
 const current=computed(()=>chats.value.find(c=>c.id===activeId.value)),busy=computed(()=>!!request.value)
 const settingsOpen=ref(false)
 const settingsButton=ref(null)
-const topicNames={trade:'全球进口数据',registration:'英马品牌注册量',advice:'市场排名解读'}
+const topicNames={trade:'全球进口数据',registration:'品牌与车型数据',advice:'市场排名解读'}
 const topic=computed(()=>current.value.local||'')
 const tradeAI=computed(()=>status.value?.enabled&&status.value?.key_configured)
 function selectTopic(value){
@@ -48,7 +48,7 @@ function takeRequest(){
 }
 onActivated(takeRequest)
 watch(busy,running=>{if(!running)takeRequest()})
-const examples=computed(()=>topic.value==='trade'?['全球哪些市场进口额最高？','英国和德国的中国来源占比如何？','泰国纯电乘用车进口额同比变化如何？']:topic.value==='registration'?['英国哪个品牌贡献了最多增长？','马来西亚比亚迪和特斯拉的注册量与份额如何？']:topic.value==='advice'?['推荐 5 个欧洲市场，比较进口规模和增长风险。']:!current.value.country?[
+const examples=computed(()=>topic.value==='trade'?['全球哪些市场进口额最高？','英国和德国的中国来源占比如何？','泰国纯电乘用车进口额同比变化如何？']:topic.value==='registration'?['英国 2025 年哪个品牌贡献了最多增长？','马来西亚比亚迪和特斯拉的注册量与份额如何？','新加坡 2026 年比亚迪和特斯拉的品牌份额如何？','美国加州 2026 年纯电车型排名']:topic.value==='advice'?['推荐 5 个欧洲市场，比较进口规模和增长风险。']:!current.value.country?[
  '推荐 5 个欧洲市场，比较进口规模和增长潜力',
  '近两年电动乘用车销量趋势如何？',
  '泰国和印尼的市场规模相差多少？',
@@ -99,7 +99,7 @@ function visibleNotes(result){
  const notes=result.gaps||[]
  return result.related?.length ? notes.filter(note=>!note.startsWith('没有找到能直接回答这个问题的资料')) : notes
 }
-function answerText(result,includeReading=false){return [result.notice,result.scope_note,result.assessment?.conclusion,result.assessment?.rationale,...(result.assessment?.limitations||[]),...(result.recommendations||[]).map(i=>i.text+'：'+i.rationale),result.general_advice,...(result.direct_answers||[]).map(i=>i.text),...(result.analogies||[]).map(i=>i.text),...(includeReading?result.annual_metrics||[]:[]).map(i=>i.text),...visibleNotes(result),...(includeReading && result.registrations ? [result.registrations.summary||result.answer,result.registrations.credit,result.registrations.source,result.registrations.license] : []),...(includeReading && result.lookup_guide ? ['查找建议（非直接依据） '+result.lookup_guide.text,...result.lookup_guide.links.map(l=>l.label+' '+(safeUrl(l.url)||''))] : []),...(includeReading && result.related||[]).map(r=>'相关资料（仅供阅读） '+r.title+' '+(safeUrl(r.url)||''))].filter(Boolean).join('\n\n')}
+function answerText(result,includeReading=false){return [result.notice,result.scope_note,result.assessment?.conclusion,...(result.question_answers||[]).map(a=>a.question+'\n'+a.text),result.assessment?.rationale,...(result.assessment?.limitations||[]),...(result.recommendations||[]).map(i=>i.text+'：'+i.rationale),result.general_advice,...(result.direct_answers||[]).map(i=>i.text),...(result.analogies||[]).map(i=>i.text),...(includeReading?result.annual_metrics||[]:[]).map(i=>i.text),...visibleNotes(result),...(includeReading && result.registrations ? [result.registrations.summary||result.answer,result.registrations.credit,result.registrations.source,result.registrations.license] : []),...(includeReading && result.lookup_guide ? ['查找建议（非直接依据） '+result.lookup_guide.text,...result.lookup_guide.links.map(l=>l.label+' '+(safeUrl(l.url)||''))] : []),...(includeReading && result.related||[]).map(r=>'相关资料（仅供阅读） '+r.title+' '+(safeUrl(r.url)||''))].filter(Boolean).join('\n\n')}
 function historyBefore(chat,index){return chat.turns.slice(0,index).filter(t=>t.state==='done').slice(-3).flatMap(t=>[{role:'user',content:t.question.slice(0,2000)},{role:'assistant',content:answerText(t.result).slice(0,2000)||'本轮没有足够依据形成结论。'}])}
 async function run(chat,turn,index){
  const active={controller:new AbortController(),chat,turn};request.value=active;turn.state='pending';turn.error='';scrollBottom()
@@ -147,8 +147,8 @@ async function run(chat,turn,index){
    const {registrationAnswer}=await import('./registrationAnswer')
    if(request.value!==active)return
    const prior=chat.turns[index-1]
-   if(!['英国','马来西亚'].includes(turn.country)){turn.state='error';turn.error='注册数据支持英国和马来西亚，请在问题中写明其中一个市场。';return}
-   turn.result=registrationAnswer(turn.country,turn.question,prior?.state==='done'?prior.result?.registration:undefined)
+   if(!turn.country){turn.state='error';turn.error='品牌与车型数据每次查询一个市场。请在问题中写明一个国家或地区，例如新加坡或美国加州。';return}
+   turn.result=registrationAnswer(turn.country,turn.question,prior?.state==='done'&&prior.country===turn.country?prior.result?.registration:undefined)
    turn.state='done'
    return
   }
@@ -162,7 +162,7 @@ function submit(){const chat=current.value,q=chat.draft.trim();if(!q||busy.value
  const local=routeQuestion(q,chat.country,chat.turns.at(-1)?.local,topic.value)
  const rankingOnly=local==='advice'&&(!tradeAI.value||!preferAI.value)
  if(local==='advice'&&!rankingOnly&&!window.confirm('将问题和贸易评估资料发送至模型，需求解析与研判可能分别计费。继续吗？'))return
- const country=local==='registration'?(['英国','马来西亚'].find(c=>q.includes(c))||(chat.turns.at(-1)?.local==='registration'?chat.turns.at(-1).country:chat.country)):chat.country
+ const country=local==='registration'?registrationCountry(q,chat.turns.at(-1)?.local==='registration'?chat.turns.at(-1).country:chat.country):chat.country
  const turn={country,local,study:chat.study,id:uid(),question:q,planning:!!(canAnalyze.value&&preferAI.value&&planning.value),strategy:rankingOnly?'ranking':local|| (canAnalyze.value&&preferAI.value?'assisted':'lookup'),state:'pending',result:null,error:''};chat.turns.push(turn);if(chat.turns.length===1)chat.title=q.slice(0,28);chat.draft='';resizeInput();run(chat,turn,chat.turns.length-1)}
 function retry(turn){if(busy.value)return;if(['assisted','advice'].includes(turn.strategy)&&!window.confirm('重新请求 DeepSeek 可能产生 API 费用，继续吗？'))return;run(current.value,turn,turn.contextEnd??current.value.turns.indexOf(turn))}
 function stop(){const active=request.value;if(!active)return;request.value=null;active.turn.state='cancelled';active.controller.abort();scrollBottom()}
@@ -176,7 +176,20 @@ function callLabel([plan,analysis]){
 function writeReport(turn){
  const result=turn.result
  const sources=(result.evidence||[]).map(x=>[x.title,safeUrl(x.url)].filter(Boolean).join(' ')).join('\n')
- w.draft(result.study,[turn.question,answerText(result),sources].join('\n\n'),turn.question.slice(0,65))
+ const source=turn.study&&turn.study.version===result.study?.version?turn.study:result.study
+ if(!source){
+  w.draft(undefined,[turn.question,answerText(result,true),sources].filter(Boolean).join('\n\n'),turn.question.slice(0,65))
+  return
+ }
+ const a=result.assessment||{}
+ const action=result.recommendations?.[0]
+ const draft=[a.conclusion&&'## 初步判断\n'+a.conclusion,
+   ...(result.question_answers||[]).map(pair=>'## '+pair.question+'\n'+pair.text),
+   a.rationale&&'## 筛选依据\n'+a.rationale,
+   action&&'## 优先核查\n'+action.text+(action.rationale?'\n'+action.rationale:''),
+   (a.limitations?.length||result.gaps?.length)&&'## 决策边界\n'+[...(a.limitations||[]),...(result.gaps||[])].slice(0,2).join('\n'),
+   sources&&'## 资料来源\n'+sources].filter(Boolean).join('\n\n')
+ w.draft(source,draft||'当前资料不足以形成市场建议。',(source?.plan?.region||turn.country||'目标市场')+'纯电乘用车市场研究')
 }
 onMounted(check);onBeforeUnmount(stop)
 </script>
@@ -201,7 +214,7 @@ onMounted(check);onBeforeUnmount(stop)
    <label for="qa-route">问题类型</label>
    <select id="qa-route" class="qa-topic" aria-label="问题类型" :value="topic" @change="selectTopic($event.target.value)" :disabled="busy">
     <option value="">自动识别问题</option><option value="trade">全球进口数据</option>
-    <option value="registration">英马品牌注册量</option><option value="advice">市场排名解读</option>
+    <option value="registration">品牌与车型数据</option><option value="advice">市场排名解读</option>
    </select>
    <template v-if="!topic">
    <label v-if="canAnalyze">回答方式
@@ -316,7 +329,7 @@ onMounted(check);onBeforeUnmount(stop)
         <button v-if="canAnalyze && !turn.result.registrations && !turn.result.unsupported_breakdown && !turn.result.exact_code && turn.strategy!=='assisted' && turn.result.evidence?.length<=5 && (turn.result.evidence?.length || !turn.result.query_preprocessing?.retrieval_steps?.length) && turn.result.markets?.length===1" :disabled="busy" @click="analyze(turn)">用 DeepSeek 进一步研判 · {{turn.result.markets[0]}}</button>
         <button v-if="turn.result.direct_answers?.length && turn.result.markets?.length===1 && ['泰国','印度尼西亚'].includes(turn.result.markets[0])" :disabled="busy" @click="suggest(turn.result.markets[0]==='泰国'?'那印尼呢？':'那泰国呢？')">{{turn.result.markets[0]==='泰国'?'那印尼呢？':'那泰国呢？'}}</button>
        </div>
-       <div class="chat-answer-footer"><button v-if="turn.result.assessment || turn.result.direct_answers?.length" class="chat-action" @click="writeReport(turn)">生成研究报告 →</button><button class="chat-action" @click="copy(turn)"><Check v-if="copied===turn.id" :size="14"/><Copy v-else :size="14"/>{{copied===turn.id?'已复制':'复制'}}</button><button v-if="index===current.turns.length-1" class="chat-action" :disabled="busy" @click="retry(turn)"><RefreshCw :size="14"/>重新生成</button><small>{{turn.result.calls?callLabel(turn.result.calls):turn.result.model_used?'模型已生成 · 已核对引用编号':turn.result.model_attempted?'模型未返回可用结果':'资料直查 · 未调用模型'}}<template v-if="turn.result.model_usage?.total_tokens"> · {{turn.result.model_usage.total_tokens.toLocaleString()}} tokens</template></small></div><small v-if="turn.copyError" role="status">{{turn.copyError}}</small>
+       <div class="chat-answer-footer"><button v-if="turn.result.assessment || turn.result.direct_answers?.length || turn.result.registrations?.rows?.length" class="chat-action" @click="writeReport(turn)">生成研究报告 →</button><button class="chat-action" @click="copy(turn)"><Check v-if="copied===turn.id" :size="14"/><Copy v-else :size="14"/>{{copied===turn.id?'已复制':'复制'}}</button><button v-if="index===current.turns.length-1" class="chat-action" :disabled="busy" @click="retry(turn)"><RefreshCw :size="14"/>重新生成</button><small>{{turn.result.calls?callLabel(turn.result.calls):turn.result.model_used?'模型已生成 · 已核对引用编号':turn.result.model_attempted?'模型未返回可用结果':'资料直查 · 未调用模型'}}<template v-if="turn.result.model_usage?.total_tokens"> · {{turn.result.model_usage.total_tokens.toLocaleString()}} tokens</template></small></div><small v-if="turn.copyError" role="status">{{turn.copyError}}</small>
       </template>
      </div></div>
     </article>

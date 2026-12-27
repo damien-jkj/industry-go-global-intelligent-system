@@ -59,3 +59,24 @@ def test_advice_requires_two_valid_responses(monkeypatch):
     assert c.get('/api/decision/progress/check').json()['stage']
     assert not client('enterprise').get('/api/decision/progress/check').json()['stage']
     assert ask().status_code==502
+
+
+def test_multi_question_advice(monkeypatch):
+    from app import qa_service
+    import json
+    monkeypatch.setattr(qa_service,'model_status',lambda:dict(enabled=True,key_configured=True))
+    def mock(messages,**kwargs):
+        if not kwargs.get('thinking'):
+            return dict(region='欧洲',limit=2)
+        payload=json.loads(messages[-1]['content'])
+        rows=payload['items']
+        assert len(payload['questions'])==5 and len(rows)==5
+        return dict(priority=rows[0]['code'],markets=[dict(code=r['code'],reason='规模较大',risk='增长波动',action='核实渠道') for r in rows],
+                    answers=['建议调研 ['+rows[0]['code']+']','比较渠道','增长波动','来源变化','[XXX]'])
+    monkeypatch.setattr(qa_service,'model_json',mock)
+    response=client().post(url+'advice',json=dict(question='筛选出5个欧洲国家。预测需求。\n1. 优先进入哪些国家？为什么？\n2. 首期选两个？\n3. 哪些有风险？\n4. 份额变化？\n5. 如何分阶段？'))
+    assert response.status_code==200
+    data=response.json()
+    pairs=data['question_answers']
+    assert len(pairs)==5 and data['study']['items'][0]['name'] in pairs[0]['text']
+    assert 'forecast' in data['tools'] and '未获得' in pairs[-1]['text']
