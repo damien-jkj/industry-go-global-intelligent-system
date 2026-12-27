@@ -52,7 +52,7 @@ flowchart LR
 | `04_Backend/app/statistics_agent.py`、`market_agent.py`、`research_loop.py` | 指标同步、多源比对、市场排序和缺项补采 |
 | `04_Backend/app/query_preprocess.py`、`qa_service.py`、`answer_synthesis.py` | 提问预处理、资料匹配、生成与引用处理 |
 | `04_Backend/data/`、`scripts/`、`tests/` | 种子资料、年度快照、运维脚本和自动测试 |
-| `05_Frontend/src/main.js`、`Portal.vue`、`api.js` | Vue 入口、角色导航、Axios 和内存会话 |
+| `05_Frontend/src/main.js`、`Portal.vue`、`api.js` | Vue 入口、角色导航、Axios 和会话恢复 |
 | `05_Frontend/src/DecisionLab.vue`、`EvidenceQA.vue`、`UpdateCenter.vue` | 决策分析、对话及资料更新页面 |
 
 ## 快速启动
@@ -140,7 +140,7 @@ Invoke-RestMethod 'http://127.0.0.1:8000/api/health'
 - 第一条只验证 API 进程响应。健康接口中的 `model_enabled` 是固定值。
 - 第二条实际读取数据库，返回当前行业的资料总数。登录后打开决策实验室，选择市场并执行扫描。
 - [交互接口文档](http://127.0.0.1:8000/docs) 可查看请求结构。登录后请求 `GET /api/model/status` 查看模型配置，实际可用性仍需用一条真实请求验证。
-- 登录令牌保存在前端内存中，刷新后可能需要重新登录。
+- 连接后端时，登录令牌保存在当前标签页的 sessionStorage 中。刷新后通过 /auth/me 核验身份和角色，回到首页。登录后 1 小时过期，刷新不会续期。退出或收到当前会话的 401 时清除令牌。浏览器禁用存储时仅保留内存会话。未保存的表单和补数进度不会随登录恢复。
 
 ## 模型配置
 
