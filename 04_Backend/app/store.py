@@ -1,11 +1,28 @@
 import hashlib,json,os,secrets,time
 from pathlib import Path
+from threading import Lock
 from .database import Connection
 from .scope import in_scope
 from fastapi import HTTPException,Header,Depends
 
+# Serialize lazy table/seed initialization for simultaneous first requests.
+# The caller's transaction starts after the lock has been released.
+_bootstrap_lock = Lock()
+
+
 def db():
-    c=Connection()
+    with _bootstrap_lock:
+        c = Connection()
+        try:
+            _initialize(c)
+            c.commit()
+            return c
+        except Exception:
+            c.close()
+            raise
+
+
+def _initialize(c):
     if not c.execute('SELECT 1 FROM sources LIMIT 1').fetchone():
         rows=json.loads((Path(__file__).resolve().parents[1]/'data'/'sources.json').read_text(encoding='utf-8-sig'))
         for r in rows:
@@ -14,8 +31,12 @@ def db():
     if os.environ.get('APP_DEMO_ACCOUNTS')=='1':
         for name,role in [('enterprise','企业用户'),('analyst','研究分析员'),('admin','管理员')]:
             if not c.execute('SELECT 1 FROM users WHERE account=?',(name,)).fetchone():
-                salt=secrets.token_hex(16);digest=hashlib.scrypt(b'Demo123!',salt=salt.encode(),n=16384,r=8,p=1).hex();c.execute('INSERT INTO users VALUES(?,?,?,?)',(name,salt,digest,role))
-    c.commit();return c
+                salt = secrets.token_hex(16)
+                digest = hashlib.scrypt(b'Demo123!', salt=salt.encode(), n=16384, r=8, p=1).hex()
+                # A parallel worker may have inserted the account. Preserve its password and role.
+                suffix = (' ON DUPLICATE KEY UPDATE account=account' if c.engine.dialect.name == 'mysql'
+                          else ' ON CONFLICT(account) DO NOTHING')
+                c.execute('INSERT INTO users VALUES(?,?,?,?)' + suffix, (name,salt,digest,role))
 
 def read_sources():
     c=db()
