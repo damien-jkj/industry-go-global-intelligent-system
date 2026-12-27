@@ -270,7 +270,7 @@ def quick_answer(body,rows):
             if years:pairs=[g for g in pairs if g['period'] in map(str,years)]
             if not pairs:
                 missing_gap=True
-                notes.append(country+'缺少同产品、时期、地区和覆盖范围的需求量与可用供给量。销量只能说明已成交规模。可在市场详查的供需缺口页用订单与可交付数量试算。')
+                notes.append(country+'缺少同产品、时期、地区和覆盖范围的需求量与可用供给量。销量只能说明已成交规模。可在市场分析的供需缺口中用订单与可交付数量试算。')
             for g in pairs[:3]:
                 answers.append(dict(text=f"{country} {g['period']} {g['product']}（{g['geography']}，{g['coverage']}）需求 {g['demand']:,} − 可用供给 {g['supply']:,} = {g['difference']:,} {g['unit']}。",source_ids=g['source_ids']))
         period=years

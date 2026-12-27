@@ -40,7 +40,7 @@ def lookup_guide(q, markets, *, codes, missing_gap, breakdown, requested,
                     prompts.append(price_prompt)
                     break
     elif not answered and policy:
-        text = '先确定产品、贸易方式和预计进口月份，在商品壁垒筛查中核对适用范围、排除条件和原文日期。若缺少适用条款，请向当地海关或主管机构确认后再报价。'
+        text = '先确定产品、贸易方式和预计进口月份，在商品准入中核对适用范围、排除条件和原文日期。若缺少适用条款，请向当地海关或主管机构确认后再报价。'
     elif not answered and breakdown:
         text = '向数据发布机构核对统计地区、时间和单位，再比较相同口径的记录。全国年度均值无法推算具体地区或月份。'
     elif not answered:

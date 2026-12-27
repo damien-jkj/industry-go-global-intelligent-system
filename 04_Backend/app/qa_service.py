@@ -218,6 +218,10 @@ def answer_question(body,rows, *, require_target_evidence=False, bundle=None):
         if assisted:
             from .qa_tools import focus_evidence
             direct=focus_evidence(body,rows,direct)
+            if require_target_evidence:
+                # A scan has a fixed scope. Chat may add retail offers outside it.
+                allowed={r['id']:r for r in rows if r['country']==body.country}
+                direct=[allowed[r['id']] for r in direct if r['id'] in allowed]
             comparison=[]
     if mode == 'standard' and not direct:
         raise HTTPException(422,detail={'code':'NO_STANDARD_EVIDENCE'})

@@ -1,4 +1,4 @@
-"""Authenticated decision scanning; no paid model calls or data mutation."""
+"""Authenticated market research. Scanning is local, analysis is opt-in."""
 from typing import Literal
 from fastapi import APIRouter,Depends
 from pydantic import BaseModel,Field,FiniteFloat,model_validator
@@ -39,6 +39,7 @@ def scenario(body:Scenario,user=Depends(current_user)):
 
 
 class Analysis(BaseModel):
+    strategy:Literal["assisted"]|None=None
     scan_revision: str | None = Field(default=None, pattern='^[a-f0-9]{64}$')
     country:Country
     industry:Industry
@@ -57,7 +58,7 @@ def analyze(body:Analysis,user=Depends(current_user)):
     ids=set(scan['sources'])
     selected=[r for r in rows if r['id'] in ids]
     question=f'针对{body.country}的{body.industry}，分析产业结构与产业链环节、市场规模及增长趋势、需求与可用供给的缺口。企业关注点：{body.focus or "尚未指定细分产品"}。区分数据事实、历史统计、预测和推断；逐项引用资料编号与年份。不能根据论文数量、销量或产能单独断言供不应求。缺同口径供需量时明确不能计算实际缺口。给出可验证的研究判断及补数顺序，不承诺订单或投资收益。'
-    answer=answer_question(SimpleNamespace(country=body.country,industry=body.industry,question=question,review_mode=mode_for(body)),selected,require_target_evidence=True)
+    answer=answer_question(SimpleNamespace(country=body.country,industry=body.industry,question=question,strategy=body.strategy,review_mode=mode_for(body)),selected,require_target_evidence=True)
     return {'country':body.country,'industry':body.industry,'review_mode':mode_for(body),'include_pending':mode_for(body)!='strict','generated_at':scan['generated_at'],'analysis':answer,'source_versions':{r['id']:r.get('version',1) for r in answer['evidence']}}
 
 from fastapi import BackgroundTasks, HTTPException

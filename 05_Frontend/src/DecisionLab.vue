@@ -3,40 +3,35 @@ import ProductScreen from './ProductScreen.vue'
 import EvidenceMode from './EvidenceMode.vue'
 import {modeNames, curationLabel, reviewLabel} from './reviewLabels'
 import {computed,onMounted,reactive,ref,watch} from 'vue'
-import {ShieldCheck,Compass,ChartNoAxesCombined,ScanLine,Sparkles,ArrowUpRight,Download,RefreshCw,ClipboardList} from 'lucide-vue-next'
+import {ShieldCheck,ChartNoAxesCombined,ScanLine,Sparkles,ArrowUpRight,Download,RefreshCw} from 'lucide-vue-next'
 import {api,backendMode} from './api'
-import {countries,featured,regions} from './countries'
+import {countries,regions} from './countries'
 import AIJudgment from './AIJudgment.vue'
 import MarketResearch from './MarketResearch.vue'
-const props=defineProps({admin:Boolean,reviewer:Boolean})
+const props=defineProps({maintenance:Boolean,admin:Boolean,reviewer:Boolean})
 const emit=defineEmits(['report'])
 const reportYear=ref(new Date().getFullYear()-1)
 function openReport(){
- if(!scan.value||changed.value||busy.value)return
+ if(!scan.value||changed.value||busy.value||aiBusy.value)return
  const f=productForm.value
  emit('report',{scan_revision:active.value.scan_revision,country:activeCountry.value,market_year:reportYear.value,review_mode:scan.value.review_mode,
    product_type:f.type,business:f.business,business_note:scan.value.focus||'',
    import_month:f.business==='一般贸易出口'?f.month:'',origin_document:f.document})
 }
+const featured=['泰国','印度尼西亚']
 const draft=reactive({countries:[...featured],industry:'新能源汽车',review_mode:'standard',focus:''})
-const scan=ref(null),busy=ref(false),error=ref(''),tab=ref('visual'),activeCountry=ref('泰国'),source=ref(null),done=ref([]),basis=ref('all'),trendKey=ref('')
+const scan=ref(null),busy=ref(false),error=ref(''),tab=ref('structure'),activeCountry=ref('泰国'),source=ref(null),done=ref([]),basis=ref('all'),trendKey=ref('')
 const aiBusy=ref(false),aiError=ref(''),aiResult=ref(null),scenarioBusy=ref(false),scenarioError=ref(''),scenarioResult=ref(null)
 const scenario=reactive({product:'',period:'',geography:'泰国',coverage:'',unit:'',demand:'',supply:'',same_basis:false})
 const screening=ref(null)
 const productForm=ref({type:'vehicle',business:'一般贸易出口',month:'',document:'unknown'})
-const details=[['overview','指标对照'],['structure','产业结构'],['capacity','市场容量'],['gap','供需缺口']]
-const inDetails=computed(()=>details.some(([id])=>id===tab.value))
-const views=computed(()=>[
-  ['visual','市场概览',ChartNoAxesCombined],
-  ['overview','市场详查',Compass],
-  ['screen','商品壁垒筛查',ShieldCheck],
-  ['ai','AI 研判',Sparkles],
-  ...(props.reviewer?[['actions','补数清单',ClipboardList]]:[])
-])
-const currentView=computed(()=>inDetails.value?'overview':tab.value)
+
+const marketPage=ref(true)
+const filters=ref(null)
+const detailPanel=ref(null)
 const active=computed(()=>scan.value?.markets.find(m=>m.country===activeCountry.value))
 const changed=computed(()=>scan.value&&JSON.stringify([draft.countries,draft.industry,draft.review_mode,draft.focus.trim()])!==JSON.stringify([scan.value.countries,scan.value.industry,scan.value.review_mode,scan.value.focus]))
-const totals=computed(()=>scan.value?{sources:scan.value.markets.reduce((s,m)=>s+m.source_count,0),metrics:scan.value.markets.reduce((s,m)=>s+m.metric_count,0),gaps:scan.value.markets.reduce((s,m)=>s+m.gaps.length,0),missing:scan.value.actions.length}:null)
+const totals=computed(()=>scan.value?{sources:scan.value.markets.reduce((s,m)=>s+m.source_count,0),metrics:scan.value.markets.reduce((s,m)=>s+m.metric_count,0),gaps:scan.value.markets.reduce((s,m)=>s+m.gaps.length,0)}:null)
 const displayedCapacity=computed(()=>(active.value?.capacity||[]).filter(m=>basis.value==='all'||(basis.value==='forecast'?m.basis==='预测值':m.basis!=='预测值')))
 const currentTrend=computed(()=>active.value?.trends.find(t=>t.key===trendKey.value)||active.value?.trends[0])
 const chartMax=computed(()=>Math.max(1,...(currentTrend.value?.points.map(p=>p.value)||[])))
@@ -44,17 +39,23 @@ const canCalculate=computed(()=>[scenario.product,scenario.period,scenario.geogr
 function labelStatus(s){return {available:'有量化依据',partial:'有部分线索',missing:'待补数据',forecast_only:'仅有预测',signals_only:'有研究线索'}[s]||s}
 function number(v){return Number(v).toLocaleString('zh-CN',{maximumFractionDigits:3})}
 function value(m){return `${m.qualifier||''}${number(m.value)} ${m.unit}`}
-function openSource(id){source.value=(tab.value==='ai'?aiResult.value?.analysis.evidence.find(r=>r.id===id):null)||scan.value?.sources[id]||null}
+function openSource(id){source.value=(aiResult.value?aiResult.value?.analysis.evidence.find(r=>r.id===id):null)||scan.value?.sources[id]||null}
 function failure(e){const code=e.response?.data?.detail?.code;return ({SCAN_CHANGED:'市场资料已更新，请重新扫描后再生成研判。',NO_SCAN_EVIDENCE:'未检索到该市场的直接依据，未调用模型。请先补充目标市场资料或调整关注点后重新扫描。',NO_STANDARD_EVIDENCE:'标准模式下未找到匹配的目标市场资料，未调用模型。可补充资料或切换探索模式重新扫描。',NO_REVIEWED_EVIDENCE:'未找到匹配的人工复核资料，未调用模型。请先复核资料或调整模式重新扫描。',MODEL_TIMEOUT:'模型请求超时，请稍后重试。',MODEL_NOT_CONFIGURED:'模型未配置，请检查后端模型配置。',MODEL_AUTH_FAILED:'模型服务认证失败，请检查后端密钥。',MODEL_RATE_LIMITED:'模型服务限流或额度受限，请稍后重试。',MODEL_CONNECTION_FAILED:'与模型服务连接中断，请检查网络。',MODEL_OUTPUT_TRUNCATED:'模型输出仍被截断，本次未显示答案。',MODEL_EVIDENCE_INVALID:'模型回答未通过引用校验，本次未显示答案。',MODEL_RESPONSE_INVALID:'模型返回格式不符合要求。',MODEL_CONFIG_INVALID:'模型参数或模型名称不被服务商支持。'})[code]||(e.response?.status===401?'登录已失效，请重新登录。':e.response?.status===404?'扫描接口尚不可用，请重启最新后端。':e.response?.status===422?'请核对输入范围和必填字段。':'请求失败，请检查后端连接后重试。')}
-async function runScan(){if(busy.value||aiBusy.value||!draft.countries.length)return;if(!backendMode){error.value='扫描需要连接后端。本地演示模式不生成市场扫描结果。';return}busy.value=true;error.value='';try{const {data}=await api.post('/decision/scan',{...draft,countries:[...draft.countries]});scan.value=data;if(!data.countries.includes(activeCountry.value))activeCountry.value=data.countries[0];done.value=[];aiResult.value=null;scenarioResult.value=null}catch(e){error.value=failure(e)}finally{busy.value=false}}
-function choose(country,view){activeCountry.value=country;if(view)tab.value=view}
+async function runScan(){if(busy.value||aiBusy.value||!draft.countries.length)return;if(!backendMode){error.value='扫描需要连接后端。本地演示模式不生成市场扫描结果。';return}busy.value=true;error.value='';try{const {data}=await api.post('/decision/scan',{...draft,countries:[...draft.countries]});scan.value=data;filters.value.open=false;aiError.value="";if(!data.countries.includes(activeCountry.value))activeCountry.value=data.countries[0];done.value=[];aiResult.value=null;scenarioResult.value=null}catch(e){error.value=failure(e)}finally{busy.value=false}}
+function choose(country,view){
+ if(aiBusy.value||changed.value||busy.value)return
+ activeCountry.value=country
+ tab.value=view
+ detailPanel.value.open=true
+ detailPanel.value.scrollIntoView({block:'start'})
+}
 function latestCapacity(m){return m.capacity.filter(p=>p.basis!=='预测值').slice().sort((a,b)=>b.period.localeCompare(a.period)).slice(0,2)}
 function exampleScenario(){
  Object.assign(scenario,{product:'纯电乘用车（假设）',period:'2027 年第一季度',geography:activeCountry.value,
   coverage:'示例经销网络，同一配置，季度内意向订单与可交付库存',unit:'辆',demand:120,supply:90,same_basis:false})
 }
 async function calculate(){if(!canCalculate.value||scenarioBusy.value)return;scenarioBusy.value=true;scenarioError.value='';const signature=JSON.stringify([activeCountry.value,scenario]);try{const {data}=await api.post('/decision/scenario',{...scenario,country:activeCountry.value,demand:Number(scenario.demand),supply:Number(scenario.supply)});if(signature===JSON.stringify([activeCountry.value,scenario]))scenarioResult.value=data}catch(e){scenarioError.value=failure(e)}finally{scenarioBusy.value=false}}
-async function analyze(){if(aiBusy.value||busy.value||!scan.value)return;aiBusy.value=true;aiError.value='';aiResult.value=null;const country=activeCountry.value;try{const {data}=await api.post('/decision/analyze',{scan_revision:active.value.scan_revision,country,industry:scan.value.industry,review_mode:scan.value.review_mode,focus:scan.value.focus},{timeout:135000});if(country===activeCountry.value)aiResult.value=data}catch(e){if(country===activeCountry.value)aiError.value=failure(e)}finally{aiBusy.value=false}}
+async function analyze(){if(changed.value||aiBusy.value||busy.value||!scan.value)return;aiBusy.value=true;aiError.value='';aiResult.value=null;const country=activeCountry.value;try{const {data}=await api.post('/decision/analyze',{strategy:'assisted',scan_revision:active.value.scan_revision,country,industry:scan.value.industry,review_mode:scan.value.review_mode,focus:scan.value.focus},{timeout:135000});if(country===activeCountry.value)aiResult.value=data}catch(e){if(country===activeCountry.value)aiError.value=failure(e)}finally{aiBusy.value=false}}
 function exportPack(){if(!scan.value)return;const {actions,...marketData}=scan.value;const pack={type:'产业出海研究扫描记录',exportedAt:new Date().toISOString(),reviewScope:modeNames[scan.value.review_mode],scan:props.reviewer?scan.value:marketData,screening:changed.value?null:screening.value,completedResearchTasks:props.reviewer?done.value:undefined,scenario:scenarioResult.value,ai:aiResult.value};const url=URL.createObjectURL(new Blob([JSON.stringify(pack,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=`市场扫描-${scan.value.industry}-${new Date().toISOString().slice(0,10)}.json`;a.click();URL.revokeObjectURL(url)}
 watch([activeCountry,scan,changed],()=>{screening.value=null},{flush:'sync'})
 watch(activeCountry,()=>{productForm.value.document='unknown';aiResult.value=null;aiError.value='';scenarioResult.value=null;scenarioError.value='';trendKey.value='';Object.assign(scenario,{geography:activeCountry.value,coverage:'',product:'',period:'',unit:'',demand:'',supply:'',same_basis:false})})
@@ -63,35 +64,46 @@ onMounted(runScan)
 </script>
 <template>
 <main class="decision-studio">
- <header class="studio-heading"><div><h1>新能源汽车出海分析</h1></div><button class="studio-primary" :disabled="!scan||changed||busy" @click="openReport">编制{{activeCountry}}报告</button><button class="studio-outline" :disabled="!scan" @click="exportPack"><Download :size="16"/>导出研究记录</button></header>
+
+ <header class="studio-heading">
+  <h1>{{maintenance?'数据维护':'新能源汽车出海分析'}}</h1>
+  <template v-if="scan&&!maintenance">
+   <label>目标市场 <select v-model="activeCountry" aria-label="目标市场" :disabled="busy||aiBusy||changed">
+    <option v-for="c in scan.countries" :key="c">{{c}}</option>
+   </select></label>
+   <button class="studio-primary" :disabled="changed||busy||aiBusy||!active" @click="openReport">编制{{activeCountry}}报告</button>
+  </template>
+ </header>
+ <details ref="filters" class="lab-options">
+  <summary>{{scan?.countries.length>3?scan.countries.length+' 个市场':scan?.countries.join('、') || '选择市场'}}　·　{{modeNames[scan?.review_mode || draft.review_mode]}}<span v-if="scan?.focus">　·　{{scan.focus}}</span>　 <b>{{changed?'应用新条件需重新扫描':'调整范围与关注点'}}</b></summary>
  <section class="studio-filter">
-  <div class="studio-filter-top"><label class="studio-focus" style="grid-column:1 / -2">企业关注点（选填）<el-input v-model="draft.focus" maxlength="200" :disabled="busy||aiBusy" placeholder="例如：纯电乘用车、本地组装与充电服务" aria-label="企业关注点"/></label><button class="studio-primary" :disabled="busy||aiBusy||!draft.countries.length" @click="runScan"><RefreshCw :size="15" :class="{spinning:busy}"/>{{busy?'正在扫描…':'开始扫描'}}</button></div>
   <div class="studio-filter-bottom"><div style="display:flex;flex:1;gap:10px;flex-wrap:wrap;align-items:center">
 <select aria-label="快速选择市场" style="padding:9px;border:1px solid #cbd9df;border-radius:8px" :disabled="busy||aiBusy" @change="e=>{const r=e.target.value;draft.countries=r==='重点市场'?[...featured]:countries.filter(c=>r==='全部市场'||c.region===r).map(c=>c.name);e.target.value=''}">
 <option value="" disabled selected>按区域选择</option><option v-for="r in ['重点市场','全部市场',...regions]" :key="r">{{r}}</option></select>
 <el-select multiple filterable clearable collapse-tags collapse-tags-tooltip :max-collapse-tags="3" style="flex:1;min-width:210px" aria-label="比较国家" placeholder="搜索国家，可跨区域多选" v-model="draft.countries" :disabled="busy||aiBusy">
 <el-option v-for="c in countries" :key="c.code" :value="c.name" :label="c.name+' · '+c.code"/></el-select>
 <small>已选 {{draft.countries.length}} 国</small></div><EvidenceMode v-model="draft.review_mode" :disabled="busy||aiBusy"/></div>
+  <div class="studio-filter-top"><label class="studio-focus" style="grid-column:1 / -2">企业关注点（选填）<el-input v-model="draft.focus" maxlength="200" :disabled="busy||aiBusy" placeholder="例如：纯电乘用车、本地组装与充电服务" aria-label="企业关注点"/></label><button class="studio-primary" :disabled="busy||aiBusy||!draft.countries.length" @click="runScan"><RefreshCw :size="15" :class="{spinning:busy}"/>{{busy?'正在扫描…':'开始扫描'}}</button></div>
  </section>
+ </details>
  <p v-if="error" class="studio-error" role="alert">{{error}} <button @click="runScan">重试</button></p><p v-if="changed" class="studio-note" role="status">研究条件已变更，当前仍显示上次扫描；点击“开始扫描”更新。</p>
- <div v-if="scan" class="studio-layout">
-  <aside class="studio-rail" aria-label="决策实验室导航"><span>市场研究</span><button v-for="[id,label,Icon] in views" :key="id" :class="{selected:currentView===id}" :aria-current="currentView===id?'page':undefined" @click="tab=id"><component :is="Icon" :size="18"/>{{label}}<small v-if="id==='actions'">{{scan.actions.length}}</small></button><div class="studio-snapshot"><strong>{{scan.industry}}</strong><p>{{scan.countries.length}} 个市场 · {{new Date(scan.generated_at).toLocaleString('zh-CN')}}</p><small>读取当前入库资料<br>扫描本身不调用模型</small></div></aside>
-  <div class="studio-body">
-   <nav v-if="inDetails" class="detail-nav" aria-label="市场详查">
-    <button v-for="[id,label] in details" :key="id" :aria-current="tab===id?'page':undefined" @click="tab=id">{{label}}</button>
-   </nav>
-   <MarketResearch v-model:marketYear="reportYear" v-if="tab==='visual'" :key="scan.generated_at" :scan="scan" :admin="admin" :changed="changed" @source="openSource" @refresh="runScan"/>
-   <template v-else-if="tab==='overview'">
-    <div class="studio-section-heading"><div><p class="studio-eyebrow">MARKET SCAN</p><h2>多国市场指标与资料覆盖</h2></div><span>资料覆盖情况</span></div>
-    <div class="studio-stats"><div><strong>{{totals.sources}}</strong><span>范围内来源</span></div><div><strong>{{totals.metrics}}</strong><span>结构化指标</span></div><div><strong>{{totals.gaps}}</strong><span>可计算供需配对</span></div><div><strong>{{totals.missing}}</strong><span>{{reviewer?'待补数据项':'缺失指标与资料项'}}</span></div></div>
-    <div class="studio-market-grid"><article v-for="m in scan.markets" :key="m.country" class="studio-country-card"><button class="studio-card-title" @click="choose(m.country,'structure')"><h3>{{m.country}}</h3><ArrowUpRight :size="20"/></button><p>{{modeNames[scan.review_mode]}} · {{m.source_count}} 份资料 · {{m.reviewed_count}} 份人工复核 · 最新年度 {{m.latest_year||'未载明'}}</p><button class="studio-dimension" @click="choose(m.country,'structure')"><span>产业结构</span><b :class="m.status.structure">{{labelStatus(m.status.structure)}}</b></button><button class="studio-dimension" @click="choose(m.country,'capacity')"><span>市场容量</span><b :class="m.status.capacity">{{labelStatus(m.status.capacity)}}</b></button><button class="studio-dimension" @click="choose(m.country,'gap')"><span>供需缺口</span><b :class="m.status.gap">{{labelStatus(m.status.gap)}}</b></button></article></div>
-    <section class="studio-panel"><h3>多国指标对照</h3><p class="studio-muted">年度销量与分期注册量分开展示。</p><div class="studio-table-wrap"><table class="studio-table"><thead><tr><th>市场</th><th>已收录容量指标</th><th>时期 / 类型</th><th>依据</th></tr></thead><tbody><template v-for="m in scan.markets" :key="m.country"><tr v-for="(p,i) in latestCapacity(m)" :key="p.key"><th>{{i===0?m.country:''}}</th><td>{{p.metric}}<strong>{{value(p)}}</strong></td><td>{{p.period}} · {{p.basis}}</td><td><button @click="openSource(p.source_id)">查看来源 ↗</button></td></tr><tr v-if="!latestCapacity(m).length"><th>{{m.country}}</th><td>暂无历史容量值</td><td>{{m.status.capacity==='forecast_only'?'仅有预测':'待补数据'}}</td><td>—</td></tr></template></tbody></table></div></section>
-   </template>
-   <template v-else>
-    <div v-if="tab!=='actions'" class="studio-market-switch" aria-label="当前研究市场"><button v-for="c in scan.countries" :key="c" :disabled="aiBusy" :class="{selected:c===activeCountry}" @click="choose(c)">{{c}}</button></div>
-    <template v-if="active">
-     <ProductScreen v-if="tab==='screen'" :country="activeCountry" :scan="scan" :changed="changed" :result="screening" :form="productForm" @edit="patch=>productForm={...productForm,...patch}" @result="value=>screening=value"/>
-     <section v-else-if="tab==='structure'">
+
+ <div v-if="scan && active" class="studio-body">
+  <div class="lab-switch" v-if="!maintenance" role="group" aria-label="决策实验室导航">
+   <button :aria-pressed="marketPage" @click="marketPage=true"><ChartNoAxesCombined :size="18"/>市场分析</button>
+   <button :aria-pressed="!marketPage" @click="marketPage=false"><ShieldCheck :size="18"/>商品准入</button>
+   <small>报告范围　{{activeCountry}} · {{reportYear}} 年</small>
+  </div>
+  <MarketResearch v-show="marketPage" v-model:marketYear="reportYear" :key="scan.generated_at" :scan="scan" :admin="admin && maintenance" :maintenance="maintenance" :target="activeCountry" :changed="changed" @source="openSource" @refresh="runScan">
+   <template v-if="!maintenance" #analysis>
+    <details class="lab-fold"><summary>{{activeCountry}} · AI 市场研判</summary>
+      <div class="studio-section-heading"><div><p class="studio-eyebrow">EVIDENCE-BASED ANALYSIS</p><h2>{{active.country}} · AI 研究判断</h2></div><button class="studio-primary" :disabled="aiBusy||busy||changed" @click="analyze"><Sparkles :size="16"/>{{aiBusy?'正在检索与生成…':'生成有依据的研判'}}</button></div><p class="studio-muted">点击生成后将关注点与匹配资料发送至 DeepSeek，按实际使用计费。仅使用当前市场与复核筛选范围内、扫描引用的入库资料；区分事实、研究线索与待核验事项。</p><p v-if="!aiResult&&!aiBusy&&!aiError" class="studio-empty">扫描先提供确定性指标，AI 再解释产业链与市场变化；缺少同口径供需数据时，必须保留缺项。</p><p v-if="aiBusy" class="studio-empty" role="status">正在生成并检查引用，最多等待约 2 分钟…</p><p v-if="aiError" role="alert" class="studio-error">{{aiError}}</p><template v-if="aiResult"><small>生成于 {{new Date(aiResult.generated_at).toLocaleString('zh-CN')}} · 引用版本随导出保存</small><AIJudgment :result="aiResult.analysis" interactive-sources @open-source="openSource"/><section v-for="[key,label] in [['direct_answers','目标市场依据'],['analogies','综合与区域参考']]" :key="key" class="studio-panel"><h3>{{label}}</h3><p v-if="!aiResult.analysis[key]?.length" class="studio-muted">暂无可支持的结论。</p><article v-for="(item,i) in aiResult.analysis[key]" :key="i" class="studio-ai-point"><p>{{item.text}}</p><button v-for="id in item.source_ids" :key="id" class="studio-source-link" @click="openSource(id)">{{id}} · 查看引用 ↗</button></article></section><section v-if="aiResult.analysis.general_advice" class="studio-panel"><h3>无检索依据的通用建议</h3><p>{{aiResult.analysis.general_advice}}</p></section><section class="studio-panel"><h3>仍需核验</h3><ul><li v-for="g in aiResult.analysis.gaps" :key="g">{{g}}</li></ul></section></template>
+    </details>
+    <details ref="detailPanel" class="lab-fold"><summary>{{activeCountry}} · 产业结构、市场容量与供需缺口</summary>
+     <div class="detail-nav" role="group" aria-label="专题分析">
+      <button v-for="[id,name] in [['structure','产业结构'],['capacity','市场容量'],['gap','供需缺口']]" :key="id" :aria-current="tab===id?'page':undefined" @click="tab=id">{{name}}</button>
+     </div>
+     <section v-if="tab==='structure'">
       <div class="studio-section-heading"><div><p class="studio-eyebrow">INDUSTRY STRUCTURE</p><h2>{{active.country}} · 产业链与结构</h2></div></div><p class="studio-muted">按已有内容映射产业环节。每张卡展示的是资料覆盖，不代表该环节产值、竞争力或企业完整名录。</p>
       <div class="studio-chain"><article v-for="(stage,i) in active.structure" :key="stage.key"><span class="studio-step">0{{i+1}}</span><h3>{{stage.label}}</h3><small>{{stage.coverage}} 份相关资料</small><p v-if="!stage.source_ids.length" class="studio-empty-inline">此环节尚待补充</p><button v-for="id in stage.source_ids" :key="id" class="studio-source-link" @click="openSource(id)">{{scan.sources[id]?.title}} <ArrowUpRight :size="13"/></button></article></div>
       <section class="studio-panel"><h3>已收录的份额与结构指标</h3><p class="studio-muted">保留原指标分母，各项不一定构成完整分组，不能相加为 100%。</p><div v-if="active.shares.length" class="studio-metric-grid"><article v-for="m in active.shares" :key="m.key" class="studio-metric"><small>{{m.period}} · {{m.basis}}</small><h4>{{m.metric}}</h4><strong>{{value(m)}}</strong><button @click="openSource(m.source_id)">{{m.review_status}} · 来源 ↗</button></article></div><p v-else class="studio-empty">尚无结构份额数据。建议补充行业产值分项、企业名录和产业链投入产出资料。</p></section>
@@ -109,7 +121,6 @@ onMounted(runScan)
       <div v-else class="studio-gap-empty"><ScanLine :size="28"/><div>
        <h3>暂无同口径的需求量和可用供给量</h3>
        <p>已成交的销量无法说明还有多少订单未被满足。可先看市场规模，再用同一地区、同一时期的订单和可交付数量试算。</p>
-       <button v-if="reviewer" class="studio-link" @click="tab='actions'">查看补数清单 →</button>
       </div></div>
       <section v-if="active.market_context?.length" class="studio-panel">
        <h3>市场参考指标</h3>
@@ -124,16 +135,29 @@ onMounted(runScan)
       <section class="studio-panel studio-scenario"><h3>企业情景试算</h3>
        <button v-if="!scenario.product && !scenario.period && scenario.demand==='' && scenario.supply==='' && !scenario.coverage && !scenario.unit && scenario.geography===activeCountry" class="studio-link" @click="exampleScenario">填入示例数据（假设） →</button><p class="studio-muted">输入同口径的需求与可用供给，只计算假设差额。填写 0 表示明确为零，留空不参与计算。</p><div class="studio-scenario-fields"><label>产品或服务<input v-model="scenario.product" placeholder="如纯电乘用车" maxlength="150"></label><label>地区范围<input v-model="scenario.geography" placeholder="如泰国全国" maxlength="150"></label><label>统计时期<input v-model="scenario.period" placeholder="如 2027 全年（假设）" maxlength="80"></label><label>计量单位<input v-model="scenario.unit" placeholder="辆 / 单 / 吨等" maxlength="60"></label><label class="wide">覆盖与数量口径<input v-model="scenario.coverage" placeholder="如同一车型价格区间、年度交易数量；可用供给已考虑库存及进口" maxlength="200"></label><label>需求量<input v-model.number="scenario.demand" type="number" min="0" step="any"></label><label>可用供给量<input v-model.number="scenario.supply" type="number" min="0" step="any"></label></div><label class="studio-confirm"><input type="checkbox" v-model="scenario.same_basis">确认两项为同产品、地区、时期、单位和覆盖口径的企业假设</label><button class="studio-outline" :disabled="!canCalculate||scenarioBusy" @click="calculate">{{scenarioBusy?'计算中…':'计算情景差额'}}</button><p v-if="scenarioError" role="alert" class="studio-error">{{scenarioError}}</p><div v-if="scenarioResult" class="studio-scenario-result"><small>企业输入 · 未核验</small><strong>{{number(scenarioResult.difference)}} {{scenarioResult.inputs.unit}}</strong><p>{{scenarioResult.interpretation}} · {{scenarioResult.formula}}</p><p>{{scenarioResult.note}}</p></div></section>
      </section>
-     <section v-else-if="tab==='ai'">
-      <div class="studio-section-heading"><div><p class="studio-eyebrow">EVIDENCE-BASED ANALYSIS</p><h2>{{active.country}} · AI 研究判断</h2></div><button class="studio-primary" :disabled="aiBusy||busy" @click="analyze"><Sparkles :size="16"/>{{aiBusy?'正在检索与生成…':'生成有依据的研判'}}</button></div><p class="studio-muted">点击后调用真实模型，按实际使用计费。仅使用当前市场与复核筛选范围内、扫描引用的入库资料；区分事实、研究线索与待核验事项。</p><p v-if="!aiResult&&!aiBusy&&!aiError" class="studio-empty">扫描先提供确定性指标，AI 再解释产业链与市场变化；缺少同口径供需数据时，必须保留缺项。</p><p v-if="aiBusy" class="studio-empty" role="status">正在生成并检查引用，最多等待约 2 分钟…</p><p v-if="aiError" role="alert" class="studio-error">{{aiError}}</p><template v-if="aiResult"><small>生成于 {{new Date(aiResult.generated_at).toLocaleString('zh-CN')}} · 引用版本随导出保存</small><AIJudgment :result="aiResult.analysis" interactive-sources @open-source="openSource"/><section v-for="[key,label] in [['direct_answers','目标市场依据'],['analogies','综合与区域参考']]" :key="key" class="studio-panel"><h3>{{label}}</h3><p v-if="!aiResult.analysis[key]?.length" class="studio-muted">暂无可支持的结论。</p><article v-for="(item,i) in aiResult.analysis[key]" :key="i" class="studio-ai-point"><p>{{item.text}}</p><button v-for="id in item.source_ids" :key="id" class="studio-source-link" @click="openSource(id)">{{id}} · 查看引用 ↗</button></article></section><section v-if="aiResult.analysis.general_advice" class="studio-panel"><h3>无检索依据的通用建议</h3><p>{{aiResult.analysis.general_advice}}</p></section><section class="studio-panel"><h3>仍需核验</h3><ul><li v-for="g in aiResult.analysis.gaps" :key="g">{{g}}</li></ul></section></template>
-     </section>
-     <section v-else-if="reviewer && tab==='actions'">
+
+    </details>
+
+   </template>
+   <template v-if="!maintenance" #coverage>
+    <div class="studio-section-heading"><div><p class="studio-eyebrow">MARKET SCAN</p><h2>多国市场指标与资料覆盖</h2></div><span>资料覆盖情况</span></div>
+    <div class="studio-stats"><div><strong>{{totals.sources}}</strong><span>范围内来源</span></div><div><strong>{{totals.metrics}}</strong><span>结构化指标</span></div><div><strong>{{totals.gaps}}</strong><span>可计算供需配对</span></div></div>
+    <div class="studio-market-grid"><article v-for="m in scan.markets" :key="m.country" class="studio-country-card" :inert="aiBusy||busy||changed"><button class="studio-card-title" @click="choose(m.country,'structure')"><h3>{{m.country}}</h3><ArrowUpRight :size="20"/></button><p>{{modeNames[scan.review_mode]}} · {{m.source_count}} 份资料 · {{m.reviewed_count}} 份人工复核 · 最新年度 {{m.latest_year||'未载明'}}</p><button class="studio-dimension" @click="choose(m.country,'structure')"><span>产业结构</span><b :class="m.status.structure">{{labelStatus(m.status.structure)}}</b></button><button class="studio-dimension" @click="choose(m.country,'capacity')"><span>市场容量</span><b :class="m.status.capacity">{{labelStatus(m.status.capacity)}}</b></button><button class="studio-dimension" @click="choose(m.country,'gap')"><span>供需缺口</span><b :class="m.status.gap">{{labelStatus(m.status.gap)}}</b></button></article></div>
+    <section class="studio-panel"><h3>多国指标对照</h3><p class="studio-muted">年度销量与分期注册量分开展示。</p><div class="studio-table-wrap"><table class="studio-table"><thead><tr><th>市场</th><th>已收录容量指标</th><th>时期 / 类型</th><th>依据</th></tr></thead><tbody><template v-for="m in scan.markets" :key="m.country"><tr v-for="(p,i) in latestCapacity(m)" :key="p.key"><th>{{i===0?m.country:''}}</th><td>{{p.metric}}<strong>{{value(p)}}</strong></td><td>{{p.period}} · {{p.basis}}</td><td><button @click="openSource(p.source_id)">查看来源 ↗</button></td></tr><tr v-if="!latestCapacity(m).length"><th>{{m.country}}</th><td>暂无历史容量值</td><td>{{m.status.capacity==='forecast_only'?'仅有预测':'待补数据'}}</td><td>—</td></tr></template></tbody></table></div></section>
+
+     <details class="studio-method"><summary>数据边界与扫描方法</summary><p v-for="l in active.limitations" :key="l.text">{{l.text}}</p><p v-for="m in scan.methodology" :key="m">{{m}}</p><div v-if="active.context_source_ids.length"><h4>可用综合或区域背景（不替代本行业直接指标）</h4><button v-for="id in active.context_source_ids" :key="id" class="studio-source-link" @click="openSource(id)">{{scan.sources[id]?.title}} ↗</button></div></details>
+   </template>
+  </MarketResearch>
+  <section v-if="maintenance && reviewer">
       <div class="studio-section-heading"><div><p class="studio-eyebrow">NEXT EVIDENCE</p><h2>所选市场补数清单</h2></div><span>{{done.length}} 项已标记处理</span></div><p class="studio-muted">勾选只记录本次研究进度，重新扫描后会清空。要复核资料，请在「资料审核」核对原文并保存。刷新前可导出清单。</p><p v-if="!scan.actions.length">所选市场暂无待补项。</p><article v-for="a in scan.actions" :key="a.id" class="studio-action"><label><input type="checkbox" v-model="done" :value="a.id"><span><small>{{a.country}} · {{a.dimension==='structure'?'产业结构':a.dimension==='capacity'?'市场容量':a.dimension==='gap'?'供需缺口':'时效性'}}</small><strong>{{a.text}}</strong><p>建议补采：{{a.needed}}</p></span></label></article>
      </section>
-     <details v-if="!['actions','ai'].includes(tab)" class="studio-method"><summary>数据边界与扫描方法</summary><p v-for="l in active.limitations" :key="l.text">{{l.text}}</p><p v-for="m in scan.methodology" :key="m">{{m}}</p><div v-if="active.context_source_ids.length"><h4>可用综合或区域背景（不替代本行业直接指标）</h4><button v-for="id in active.context_source_ids" :key="id" class="studio-source-link" @click="openSource(id)">{{scan.sources[id]?.title}} ↗</button></div></details>
-    </template>
-   </template>
-  </div>
+
+  <template v-else>
+     <ProductScreen v-if="!marketPage" :country="activeCountry" :scan="scan" :changed="changed" :result="screening" :form="productForm" @edit="patch=>productForm={...productForm,...patch}" @result="value=>screening=value"/>
+  </template>
+  <footer class="lab-export"><small>扫描于 {{new Date(scan.generated_at).toLocaleString('zh-CN')}} · 使用已入库资料</small>
+   <button class="studio-outline" :disabled="busy||changed" @click="exportPack"><Download :size="16"/>导出研究记录</button>
+  </footer>
  </div>
  <div v-else-if="busy" class="studio-empty" role="status">正在扫描已入库资料…</div>
  <el-drawer :model-value="!!source" @update:model-value="v=>{if(!v)source=null}" title="依据与统计口径" size="min(680px, 95vw)" append-to-body><article v-if="source" class="studio-source-drawer"><small>{{source.id}} · 版本 {{source.version||1}}</small><h2>{{source.title}}</h2><dl><dt>发布机构</dt><dd>{{source.publisher}}</dd><dt>市场与行业</dt><dd>{{source.country}} · {{source.industry}}</dd><dt>发表与资料期间</dt><dd>{{source.published}} / {{source.period}}</dd><dt>复核状态</dt><dd>{{reviewLabel(source)}}</dd><dt>整理方式</dt><dd>{{curationLabel(source)}}</dd></dl><h3>资料摘要</h3><p>{{source.summary}}</p><h3>适用范围</h3><p>{{source.scope}}</p><a :href="source.url" target="_blank" rel="noopener noreferrer">核对来源原文 ↗</a></article></el-drawer>
@@ -145,16 +169,30 @@ onMounted(runScan)
 @media(max-width:760px){.decision-studio{padding:22px 16px 45px}.studio-heading{align-items:flex-start;flex-direction:column;gap:13px}.studio-heading h1{font-size:26px}.studio-heading p:not(.studio-eyebrow){font-size:12px}.studio-filter{padding:17px}.studio-filter-top{flex-wrap:wrap;gap:14px}.studio-filter-top>label,.studio-filter-top>label.studio-focus{width:100%;min-width:0;flex:auto}.studio-filter-top .el-select{width:100%}.studio-filter-top>.studio-primary{width:100%}.studio-review{white-space:normal;line-height:1.8}.studio-layout{display:block}.studio-rail{position:static;flex-direction:row;height:auto;width:100%;margin-bottom:22px;display:flex;overflow-x:auto;gap:5px;padding-bottom:10px;border-bottom:1px solid #e4e9ec}.studio-rail>span,.studio-snapshot{display:none}.studio-rail>button{width:auto;flex-shrink:0;white-space:nowrap;gap:7px;padding:10px;font-size:12px}.studio-rail button small{display:none}.studio-section-heading{align-items:flex-start;flex-wrap:wrap;gap:12px}.studio-section-heading h2{font-size:21px}.studio-section-heading>span{white-space:normal}.studio-market-grid,.studio-chain,.studio-metric-grid{grid-template-columns:1fr}.studio-stats{grid-template-columns:1fr 1fr;row-gap:22px}.studio-stats>div:nth-child(2){border:0}.studio-stats strong{font-size:25px}.studio-panel{padding:18px}.studio-bar-row{grid-template-columns:38px minmax(0,1fr) 100px;gap:8px}.studio-scenario-fields{grid-template-columns:1fr}.studio-scenario-fields label.wide{grid-column:auto}.studio-scenario summary span{display:block;margin:8px 0}.studio-source-drawer dl{grid-template-columns:1fr;gap:5px}.studio-source-drawer dd{margin-bottom:12px}}
 .detail-nav{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:12px;margin-bottom:18px;border-bottom:1px solid #e1e9ed}
 .detail-nav button{width:auto;margin:0;padding:9px 13px;background:transparent;color:#425b69;border:0;border-radius:8px;font-size:14px;cursor:pointer}
-.detail-nav button:hover,.studio-rail>button:hover{background:#f0f5f7}
-.detail-nav button[aria-current],.studio-rail>button.selected{color:#126380;background:#e4f1f7;font-weight:650}
-@media(max-width:1000px){
- .studio-layout{display:block}
- .studio-rail{display:flex;position:static;flex-wrap:wrap;gap:4px;margin-bottom:16px}
- .studio-rail>span,.studio-snapshot{display:none}
- .studio-rail>button{width:auto;padding:9px;gap:5px}
-}
+
+.detail-nav button[aria-current]{color:#126380;background:#e4f1f7;font-weight:650}
 .gap-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:10px}
 .gap-metrics button{display:grid;gap:8px;text-align:left;background:#f5f9fb;color:#315269;border:1px solid #dce8ed;border-radius:12px;padding:16px;overflow-wrap:anywhere}
 .gap-metrics strong{font-size:18px;color:#173748}
 .gap-metrics button:hover{border-color:#126380}
+
+.decision-studio{padding:24px 32px 60px;max-width:1350px}
+.studio-heading{gap:16px;margin-bottom:12px}
+.studio-heading h1{font-size:25px;margin-right:auto}
+.studio-heading label,.lab-export,.lab-switch,.lab-switch button{display:flex;align-items:center;gap:10px}
+.studio-heading select{padding:9px;border:1px solid #ccdae2;background:white;border-radius:8px;color:#183449;max-width:220px}
+.lab-options,.lab-fold{border:1px solid #dce6eb;background:white;border-radius:12px;margin:10px 0;padding:0 18px;color:#24465a;overflow-wrap:anywhere}
+.lab-options summary,.lab-fold summary{cursor:pointer;padding:15px 0;font-weight:600}
+.lab-options summary{font-size:14px;font-weight:400}
+.lab-options b{color:#106888}
+.lab-options .studio-filter{padding:0;margin:0 0 16px;border:none}
+.lab-options .studio-filter-top{display:flex;align-items:end;margin-top:14px}
+.studio-focus{flex:1}
+.lab-switch{border-bottom:1px solid #dbe4e9;margin:12px 0 20px}
+.lab-switch button{background:transparent;color:#516875;font-size:16px;border:none;border-bottom:3px solid transparent;padding:14px 16px;cursor:pointer}
+.lab-switch button[aria-pressed=true]{color:#086584;border-color:#086584;font-weight:650}
+.lab-switch small,.lab-export small{margin-left:auto;color:#587083}
+.lab-export{margin-top:22px}
+.studio-stats{grid-template-columns:repeat(3,1fr)}
+.lab-fold[open]{padding-bottom:16px}
 </style>

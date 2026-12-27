@@ -131,17 +131,29 @@ def test_analysis_needs_direct_retrieval(monkeypatch, mode, code):
         assert response.json()['detail']['code'] == code
 
 
-def test_analysis_validates_actual_retrieval_and_versions(monkeypatch):
+@pytest.mark.parametrize("assisted", [False, True])
+def test_analysis_validates_actual_retrieval_and_versions(monkeypatch, assisted):
     c = client('enterprise')
     body = {'country': '泰国', 'industry': '新能源汽车', 'review_mode': 'explore'}
     monkeypatch.setenv('LLM_ENABLED', '1')
     monkeypatch.setenv('DEEPSEEK_API_KEY', 'test-only')
+    if assisted:
+        body["strategy"]="assisted"
+        from app.qa_tools import focus_evidence
+        def with_external_offer(*args):
+            records=focus_evidence(*args)
+            return [dict(records[0], id="external-offer"), *records]
+        monkeypatch.setattr("app.qa_tools.focus_evidence",with_external_offer)
+        monkeypatch.setenv("QA_DEEPSEEK_API_KEY", "test-only")
+        monkeypatch.setenv("LLM_ENABLED", "0")
     captured = []
 
-    def model(messages):
+    def model(messages, *, chat_only=False):
+        assert chat_only == assisted
         payload = json.loads(messages[-1]['content'])
         records = payload['target_evidence']
         assert records and all(r['country'] == '泰国' for r in records)
+        assert all(r['id']!='external-offer' for r in records)
         captured.append(records[0]['id'])
         sid = captured[0] if len(captured) == 1 else 'outside-retrieval'
         return {'direct_answers': [{'text': '依据示例', 'source_ids': [sid]}],
