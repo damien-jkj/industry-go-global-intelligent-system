@@ -28,7 +28,7 @@ api.interceptors.response.use(undefined,error=>{
   }
   return Promise.reject(error)
 })
-export const screenCompliance=payload=>api.post('/compliance/screen',payload)
+export const screenCompliance=(payload,directory=false)=>api.post('/compliance/screen',payload,{params:directory?{directory:true}:{}})
 export const askQuestion=(payload,options={})=>api.post('/qa',payload,{timeout:135000,...options})
 
 export function endSession(){

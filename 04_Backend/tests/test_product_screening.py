@@ -396,3 +396,16 @@ def test_thai_investment_screen_keeps_promotions_out_of_standard_and_imports():
     assert not policies & ids(screen(client))
     assert not policies & ids(screen(client, 1, **options))
     assert not policies & ids(screen(client, 2, **options))
+
+
+def test_optional_directory_is_separate_from_reviewed_evidence():
+    c = session('enterprise')
+    args = payload(review_mode='standard', business='当地生产投资')
+    res = c.post(ENDPOINT+'?directory=true', json=args).raise_for_status().json()
+    assert not res.pop('has_historical_schedule')
+    links = res.pop('directory')
+    assert links and all(d['url'] and d['publisher'] and 'summary' not in d for d in links)
+    assert not ids(res).intersection(d['source_id'] for d in links)
+    assert res == c.post(ENDPOINT, json=args).json()
+    args['review_mode'] = 'strict'
+    assert 'directory' not in c.post(ENDPOINT+'?directory=true',json=args).raise_for_status().json()

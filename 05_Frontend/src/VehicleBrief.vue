@@ -1,6 +1,6 @@
 <script setup>
 import {computed,ref,watch} from 'vue'
-const props=defineProps({brief:{type:Object,required:true}})
+const props=defineProps({compact:Boolean,brief:{type:Object,required:true}})
 const amount=ref('')
 watch(()=>props.brief,()=>{amount.value=''})
 const valid=computed(()=>/^[1-9]\d{0,12}$/.test(amount.value))
@@ -8,8 +8,8 @@ const duty=rate=>(Number(amount.value)*rate/100).toLocaleString('zh-CN',{maximum
 </script>
 <template>
  <section class="vehicle-brief" aria-label="整车报价前核对">
-  <h3>报价前先核对什么？</h3>
-  <p><strong>{{brief.decision}}</strong></p>
+  <h3>{{compact?'关税测算与报价条件':'报价前先核对什么？'}}</h3>
+  <p v-if="!compact"><strong>{{brief.decision}}</strong></p>
   <p>{{brief.timing}}</p>
   <div v-if="brief.crosscheck" class="cross">
    {{brief.crosscheck.finding}}

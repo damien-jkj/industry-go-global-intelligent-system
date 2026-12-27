@@ -42,8 +42,21 @@ def source(source_id: str):
     raise HTTPException(404,detail={'code':'SOURCE_NOT_FOUND'})
 
 @app.post('/api/compliance/screen')
-def screen(request: ScreeningRequest,user=Depends(current_user)):
-    return screen_product(request,records())
+def screen(request: ScreeningRequest,user=Depends(current_user),directory:bool=False):
+    rows = records()
+    result = screen_product(request, rows)
+    # Optional discovery links are never part of the evidence or saved report.
+    if directory and result['review_mode']=='standard' and result['scope']=='product_triage':
+        lookup = screen_product(request.model_copy(update={'review_mode':'explore'}), rows)
+        result['has_historical_schedule'] = bool(lookup.get('tariff_history'))
+        shown = {item['source_id'] for item in result['process_guides'] + result['matched']}
+        by_id = {r['id']:r for r in lookup['evidence']}
+        result['directory'] = [
+            dict(topic=item['topic'],publisher=by_id[item['source_id']]['publisher'],
+                 url=item['url'],source_id=item['source_id'],historical=bool(item.get('historical')))
+            for item in lookup['matched'] if item['source_id'] not in shown and not item['reviewed']
+        ]
+    return result
 
 app.include_router(router)
 app.include_router(update_router)

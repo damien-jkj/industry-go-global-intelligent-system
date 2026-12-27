@@ -65,7 +65,7 @@ class Question(BaseModel):
     strategy:Literal['lookup','assisted','legacy']='legacy'
     include_pending:bool=True
     review_mode:Mode|None=None
-    country:str=Field(min_length=1,max_length=80)
+    country:str=Field(default='',max_length=80)
     industry:Industry
     question:str=Field(min_length=1,max_length=2000)
     history:list[ConversationMessage]=Field(default_factory=list,max_length=6)
@@ -84,6 +84,8 @@ def qa(body:Question,user=Depends(current_user)):
     if body.strategy!='legacy':
         from .qa_tools import assist
         return assist(body,rows)
+    if not body.country.strip():
+        raise HTTPException(422, '请指定目标市场')
     return answer_question(body,rows)
 
 @router.get('/model/status')

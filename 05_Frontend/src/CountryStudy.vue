@@ -78,7 +78,7 @@ watch([busy,aiBusy],()=>{if(pendingContext)applyContext(pendingContext)})
 onMounted(()=>applyContext(props.context))
 </script>
 <template>
-<main class="decision-studio">
+<main class="decision-studio" :class="{'entry-view':entry}">
 
  <button v-if="entry && context?.from==='评估'" class="return-study" @click="emit('navigate','评估')">← 返回市场机会评估</button>
  <header class="studio-heading">
@@ -214,4 +214,6 @@ onMounted(()=>applyContext(props.context))
 .lab-export{margin-top:22px}
 .studio-stats{grid-template-columns:repeat(3,1fr)}
 .lab-fold[open]{padding-bottom:16px}
+ .entry-view .studio-heading button{border-radius:8px;height:40px;padding:0 15px}
+.entry-view .studio-heading .studio-primary{background:#076984}
 </style>

@@ -67,7 +67,7 @@ def context(body):
             if names and topic and year:break
     if not re.search(YEAR,q) and re.search('今年|去年|明年',q):
         q+=f" {date.today().year+int('明年' in q)-int('去年' in q)}年"
-    return q,names or [body.country],used
+    return q,names or ([body.country.strip()] if body.country.strip() else []),used
 
 
 def measurements(records):
@@ -179,6 +179,53 @@ def registration_text(data):
     return f"泰国 {data['model']} {period} 新车登记量：{amount}。登记量不等于销量。"
 
 
+def broad_metric_question(q):
+    # Unrecognized place names, product categories or brands must not become global totals.
+    words = (r'请问|帮我|请|看看|比较|对比|查询|分析|全球|世界|各国|所有|哪些|国家|市场|'
+             r'最新|过去|最近|近|两|年|[0-9]+|至|到|电动乘用车|新能源汽车|电动车|乘用车|汽车|'
+             r'趋势|增长|变化|同比|增速|如何|怎么样|是多少|多少|情况|排名|排行|最高|前|五|个|的|和|及|有|'
+             r'[\s，。？、?~,–—-]+')
+    return not re.sub(words, '', re.sub('|'.join(MATCH.values()), '', q, flags=re.I))
+
+
+def open_market_answer(body, rows, q, prep, years):
+    """Only compare exact annual figures. Never silently assign a destination."""
+    evidence, answers = {}, []
+    requested = intents(q)
+    note = '尚未指定市场。先比较进口规模、销量趋势和供应来源，再按候选市场核对产品准入及渠道成本。可直接问“推荐 5 个欧洲市场”。'
+    if re.search(POLICY, q, re.I):
+        note = '不同市场的税则、认证和进口手续不同。先确认商品形态、原产地和进口月份，再在问题中写明目的地，例如“泰国纯电整车进口需要哪些认证？”'
+    elif len(requested)==1 and len(years)<=2 and broad_metric_question(q):
+        metric = requested[0]
+        groups = defaultdict(list)
+        for row in rows:
+            if row['industry']==body.industry and (not row.get('applicableCountries') or row['country'] in row['applicableCountries']):
+                groups[row['country']].append(row)
+        by_market = {name:measurements(group) for name,group in groups.items()}
+        stats = {name:series(values,metric) for name,values in by_market.items()}
+        available = [y for values in stats.values() for y in values if len(values[y])==1]
+        if available:
+            year = max(years or available)
+            period = years or [year]
+            if len(period)==1 and re.search('趋势|增长|同比|近两年|变化',q):
+                period = [year-1,year]
+            eligible = [name for name,values in stats.items() if all(len(values.get(y,{}))==1 for y in period)]
+            for name in sorted(eligible,key=lambda n:(-next(iter(stats[n][year])),n))[:5]:
+                item,_,_=annual_answer(name,by_market[name],metric,period,False)
+                answers.append(item)
+                evidence.update({r['id']:r for r in groups[name] if r['id'] in item['source_ids']})
+            note = (f'按 {year} 年{metric}降序展示 {len(eligible)} 个有可比数据的市场中的前 {len(answers)} 个，仅代表库内覆盖范围。'
+                    if answers else '所选年份缺少同口径的年度记录，请换一个年份或在问题中写明具体市场。')
+            if answers and metric==SALES:
+                note += '销量包含纯电和插电混动车。'
+    prep['semantic_status']='off'
+    return dict(status='answered' if answers else 'needs_scope', markets=[], model_used=False,
+                answer='\n'.join(a['text'] for a in answers) or note, direct_answers=answers,
+                scope_note=note, evidence=list(evidence.values()), query_preprocessing=prep,
+                unreviewed_source_ids=[i for i,r in evidence.items() if r.get('reviewStatus')!='已人工复核'],
+                gaps=[], analogies=[], related=[], suggest_explore=False, unsupported_breakdown=False)
+
+
 def quick_answer(body,rows):
     mode=mode_for(body)
     rows=admit(rows,mode)
@@ -192,6 +239,8 @@ def quick_answer(body,rows):
     prep['expanded_terms']=q[len(raw):].strip().split()
     prep['used_history']=used
     years=annual_years(q)
+    if not names:
+        return open_market_answer(body,rows,raw,prep,years)
     snapshot=None if codes else registrations(raw,years,names,mode,body.industry)
     if snapshot and not re.search('销量|卖了|卖出|价格|售价|流程|材料|手续|政策|关税',raw):
         steps.append(dict(country='泰国',topic='新车登记量',stage='月度快照',source_id=None))
@@ -416,7 +465,7 @@ def assist(body,rows):
     from fastapi import HTTPException
     from .qa_service import answer_question
     quick=quick_answer(body,rows)
-    if body.strategy=='lookup':return quick
+    if body.strategy=='lookup' or not quick['markets']:return quick
     if quick.get('registrations'):
         quick['notice']='登记数据来自本地月表，未调用模型。'
         return quick

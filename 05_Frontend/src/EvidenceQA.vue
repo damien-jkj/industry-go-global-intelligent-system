@@ -17,7 +17,7 @@ import AIJudgment from './AIJudgment.vue'
 
 let sequence=0
 const uid=()=>`${Date.now()}-${++sequence}`
-const makeChat=(country='泰国',industry='新能源汽车',reviewMode='standard')=>({id:uid(),country,industry,reviewMode,title:'新对话',draft:'',turns:[]})
+const makeChat=(country='',industry='新能源汽车',reviewMode='standard')=>({id:uid(),country,industry,reviewMode,title:'新对话',draft:'',turns:[]})
 const chats=ref([makeChat()]),activeId=ref(chats.value[0].id),request=shallowRef(null),status=ref(null),feed=ref(null),input=ref(null),copied=ref(''),showHistory=ref(false)
 const current=computed(()=>chats.value.find(c=>c.id===activeId.value)),busy=computed(()=>!!request.value)
 const settingsOpen=ref(false)
@@ -28,7 +28,8 @@ const tradeAI=computed(()=>status.value?.enabled&&status.value?.key_configured)
 function selectTopic(value){
  if(busy.value)return
  const draft=current.value.draft
- if(current.value.turns.length)newChat()
+ if(current.value.turns.length)newChat(current.value.country)
+ current.value.fromPage=false
  current.value.local=value
  current.value.study=null
  current.value.draft=draft
@@ -38,14 +39,21 @@ function takeRequest(){
  settingsOpen.value=false
  const {text,study,local}=w.request
  newChat()
- const country=countryNames.filter(c=>text.includes(c)).sort((a,b)=>b.length-a.length)[0]||(text.includes('印尼')?'印度尼西亚':current.value.country)
- Object.assign(current.value,{country,draft:text,study,local:local||(study?'advice':'')})
+ const matches=countryNames.filter(c=>text.replaceAll('印尼','印度尼西亚').includes(c))
+ const unique=matches.filter(c=>!matches.some(other=>other!==c&&other.includes(c)))
+ const country=unique.length===1?unique[0]:''
+ Object.assign(current.value,{country,draft:text,study,fromPage:true,local:local||(study?'advice':'')})
  w.request=null
  resizeInput()
 }
 onActivated(takeRequest)
 watch(busy,running=>{if(!running)takeRequest()})
-const examples=computed(()=>topic.value==='trade'?['全球哪些市场进口额最高？','英国和德国的中国来源占比如何？','泰国纯电乘用车进口额同比变化如何？']:topic.value==='registration'?['英国哪个品牌贡献了最多增长？','马来西亚比亚迪和特斯拉的注册量与份额如何？']:topic.value==='advice'?['推荐 5 个欧洲市场，比较进口规模和增长风险。']:[
+const examples=computed(()=>topic.value==='trade'?['全球哪些市场进口额最高？','英国和德国的中国来源占比如何？','泰国纯电乘用车进口额同比变化如何？']:topic.value==='registration'?['英国哪个品牌贡献了最多增长？','马来西亚比亚迪和特斯拉的注册量与份额如何？']:topic.value==='advice'?['推荐 5 个欧洲市场，比较进口规模和增长风险。']:!current.value.country?[
+ '推荐 5 个欧洲市场，比较进口规模和增长潜力',
+ '近两年电动乘用车销量趋势如何？',
+ '泰国和印尼的市场规模相差多少？',
+ '进入泰国需要哪些认证？'
+]:[
  '近两年市场规模和销量趋势如何？',
  '泰国和印尼的电动乘用车销量相差多少？',
  current.value.country==='泰国'?'MG4 和 AION UT 分别卖多少钱？':current.value.country==='印度尼西亚'?'比亚迪海豚各版本的售价是多少？':'公共充电接口有多少？',
@@ -73,9 +81,9 @@ async function check(){checking.value=true;try{status.value=(await api.get('/mod
 function scrollBottom(){nextTick(()=>{if(feed.value)feed.value.scrollTo({top:current.value.turns.length?feed.value.scrollHeight:0,behavior:current.value.turns.length?'smooth':'instant'})})}
 function scrollToTurn(id){nextTick(()=>{const el=feed.value?.querySelector(`[data-turn-id="${id}"]`);if(el)feed.value.scrollTo({top:el.getBoundingClientRect().top-feed.value.getBoundingClientRect().top+feed.value.scrollTop-22,behavior:'smooth'})})}
 function resizeInput(){nextTick(()=>{if(input.value){input.value.style.height='auto';input.value.style.height=Math.min(input.value.scrollHeight,160)+'px'}})}
-function newChat(country=current.value.country,industry=current.value.industry,reviewMode=current.value.reviewMode){if(busy.value)return;const c=makeChat(country,industry,reviewMode);chats.value.unshift(c);activeId.value=c.id;showHistory.value=false;scrollBottom();nextTick(()=>input.value?.focus())}
+function newChat(country='',industry=current.value.industry,reviewMode=current.value.reviewMode){if(busy.value)return;const c=makeChat(country,industry,reviewMode);chats.value.unshift(c);activeId.value=c.id;showHistory.value=false;scrollBottom();nextTick(()=>input.value?.focus())}
 function switchChat(id){if(busy.value)return;activeId.value=id;showHistory.value=false;resizeInput();scrollBottom()}
-function changeScope(key,value){if(busy.value||current.value[key]===value)return;const c=current.value;if(c.turns.length)newChat(key==='country'?value:c.country,key==='industry'?value:c.industry,key==='reviewMode'?value:c.reviewMode);else c[key]=value}
+function changeScope(key,value){value=value||'';if(busy.value||current.value[key]===value)return;const c=current.value;if(c.turns.length){newChat(key==='country'?value:c.country,key==='industry'?value:c.industry,key==='reviewMode'?value:c.reviewMode);current.value.draft=c.draft;resizeInput()}else c[key]=value}
 function source(turn,id){return turn.result?.evidence?.find(r=>r.id===id)}
 function safeUrl(url){try{const u=new URL(url);return ['https:','http:'].includes(u.protocol)?u.href:undefined}catch{return undefined}}
 function tableItems(result){
@@ -150,6 +158,7 @@ async function run(chat,turn,index){
 }
 function submit(){const chat=current.value,q=chat.draft.trim();if(!q||busy.value||checking.value)return
  settingsOpen.value=false
+ if(chat.fromPage && chat.turns.length){chat.local='';chat.study=null;chat.fromPage=false}
  const local=routeQuestion(q,chat.country,chat.turns.at(-1)?.local,topic.value)
  const rankingOnly=local==='advice'&&(!tradeAI.value||!preferAI.value)
  if(local==='advice'&&!rankingOnly&&!window.confirm('将问题和贸易评估资料发送至模型，需求解析与研判可能分别计费。继续吗？'))return
@@ -185,7 +194,7 @@ onMounted(check);onBeforeUnmount(stop)
    <div class="chat-brand"><button class="history-toggle" aria-label="展开对话列表" :aria-expanded="showHistory" aria-controls="qa-conversation-list" title="最近对话" @click="showHistory=!showHistory"><MessageSquare :size="19"/></button><strong>AI 研究助手</strong></div>
    <div class="active-scope">
    <button v-if="topic" @click="settingsOpen=!settingsOpen">{{topicNames[topic]}}</button>
-   <el-select v-else filterable :model-value="current.country"  aria-label="问答目标国家" :disabled="busy" @update:model-value="v=>changeScope('country',v)"><el-option v-for="c in countryNames" :key="c" :label="c" :value="c"/></el-select>
+   <el-select v-else filterable clearable placeholder="不限市场" :model-value="current.country"  aria-label="问答目标国家" :disabled="busy" @update:model-value="v=>changeScope('country',v)"><el-option v-for="c in countryNames" :key="c" :label="c" :value="c"/></el-select>
    <button ref="settingsButton" aria-controls="qa-settings" :aria-expanded="settingsOpen" class="settings-button" @click="settingsOpen=!settingsOpen"><SlidersHorizontal :size="16"/>设置</button>
    </div>
    <div id="qa-settings" v-show="settingsOpen" class="chat-scope" @keydown.esc="settingsOpen=false;settingsButton.focus()">
@@ -256,7 +265,7 @@ onMounted(check);onBeforeUnmount(stop)
         <p>{{item.text}}</p><div class="citation-row"><a v-for="id in item.source_ids" :key="id" :href="safeUrl(source(turn,id)?.url)" target="_blank" rel="noopener noreferrer" :title="`${source(turn,id)?.title||id} · ${source(turn,id)?.reviewStatus||''}`"><BookOpen :size="12"/>{{source(turn,id)?.title||id}}<span>↗</span></a></div></div></component>
        <div v-if="turn.result.analogies?.length" class="chat-answer-section"><h2>跨国与综合研究参考</h2><small>同主题参考，不作为目标国法规或税率依据。</small><div v-for="(item,n) in turn.result.analogies" :key="n" class="answer-paragraph"><p>{{item.text}}</p><div class="citation-row"><a v-for="id in item.source_ids" :key="id" :href="safeUrl(source(turn,id)?.url)" target="_blank" rel="noopener noreferrer">{{source(turn,id)?.country}} · {{source(turn,id)?.title||id}} ↗</a></div></div></div>
        <div v-if="visibleNotes(turn.result).length" class="chat-answer-section chat-gaps"><h2>{{turn.result.calls?callLabel(turn.result.calls):turn.result.model_used?'仍需核查':'口径与限制'}}</h2><ul><li v-for="(gap,n) in visibleNotes(turn.result)" :key="n">{{gap}}</li></ul></div>
-       <p v-if="!turn.result.registrations&&!turn.result.assessment&&!turn.result.recommendations?.length&&!turn.result.general_advice&&!turn.result.direct_answers?.length&&!turn.result.analogies?.length&&!turn.result.gaps?.length" class="chat-empty-answer">本轮尚无足够依据支持结论，可以补充产品、年份或缩小问题范围。</p>
+       <p v-if="!turn.result.scope_note&&!turn.result.registrations&&!turn.result.assessment&&!turn.result.recommendations?.length&&!turn.result.general_advice&&!turn.result.direct_answers?.length&&!turn.result.analogies?.length&&!turn.result.gaps?.length" class="chat-empty-answer">本轮尚无足够依据支持结论，可以补充产品、年份或缩小问题范围。</p>
        <section v-if="turn.result.registrations" class="next-lookup registration-data" aria-label="泰国新车登记量">
         <h3>{{turn.result.registrations.summary?'相关指标 · ':''}}{{turn.result.registrations.latest?'最近有记录的月份 · ':''}}{{turn.result.registrations.summary||turn.result.answer}}</h3>
         <div class="month-grid">
