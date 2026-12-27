@@ -21,7 +21,10 @@ async function verify(browser){
  const panel=page.locator('.screening')
  await panel.getByLabel('业务方式').selectOption('当地生产投资')
 
- await panel.getByText('投产与登记',{exact:true}).waitFor()
+ await panel.getByText('查看投资准备清单').waitFor()
+ assert.equal(await panel.getByText('投产与登记',{exact:true}).isVisible(),false)
+ assert.equal(await panel.locator('.reference .scope').count(),1)
+ assert.deepEqual(await panel.locator('.policy-points thead th').allTextContents(),['事项','关键条件','原文'])
  await panel.getByText('本地零部件额外激励',{exact:true}).waitFor()
  assert.ok(await panel.locator('.policy-points tbody tr a[href]').count()>=2)
  assert.match(await panel.innerText(),/UN R100/)

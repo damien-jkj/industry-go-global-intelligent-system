@@ -1,4 +1,5 @@
 <script setup>
+import {policyHighlight} from './policyHighlights'
 import RegistrationSteps from './RegistrationSteps.vue'
 import VehicleBrief from './VehicleBrief.vue'
 import TariffHistory from './TariffHistory.vue'
@@ -31,12 +32,15 @@ async function previewSchedule(){
   if(id===sequence)extraError.value='暂时无法加载历史税表，请重试。'
  }finally{if(id===sequence)loadingExtra.value=false}
 }
-const checks={
- 'BOI-GUIDE-2026-EV-STANDARDS':'将拟投产车型的电驱、制动和碰撞试验报告与项目要求逐项比对，列出缺少的检测文件。',
- 'BOI-GUIDE-2026-MIT':'请采购团队按供应商整理零部件产地和采购金额，再向 BOI 确认比例计算口径、证明材料和申请期限。',
- 'CUSTOMS-ACFTA-FORME':'向供应商确认能否提供对应批次的原产证明，请进口方按商品税号和运输路线核对享惠条件。'
-}
-const directory=computed(()=>[...(props.result?.directory||[])].sort((a,b)=>Number(a.historical)-Number(b.historical)))
+const directory=computed(()=>[
+ ...(props.result?.directory||[]), ...(props.result?.process_guides||[])
+].sort((a,b)=>Number(!!a.historical)-Number(!!b.historical)))
+const compact=computed(()=>props.scan.review_mode==='standard' && directory.value.length>0)
+const reminder=computed(()=>{
+ if(investment.value)return '申请前请对照原文核实项目资格、技术标准和申报期限。'
+ const product={vehicle:'车型认证',battery:'电池安全要求',parts:'散件归类'}[props.form.type]
+ return '报价前请按预计进口日期核对原文，确认适用税率、原产资格和'+product+'。'
+})
 const guidance=computed(()=>{
  if(props.form.type!=='vehicle')return props.result.boundary
  const month=props.form.month
@@ -101,51 +105,39 @@ async function check(){
  <p v-if="busy" role="status">正在核对商品和适用条件…</p>
  <p v-if="error" role="alert">{{error}}</p>
  <div v-if="result&&!changed" aria-live="polite">
-  <section class="check-plan">
+  <section v-if="!compact" class="check-plan">
    <h3>{{investment?'投资前先核对什么？':'报价前先核对什么？'}}</h3>
    <p class="boundary">{{investment?result.boundary:result.vehicle_brief?.decision || guidance}}</p>
    <dl><template v-for="[title,text] in overview" :key="title"><dt>{{title}}</dt><dd>{{text}}</dd></template></dl>
    <dl v-if="remaining.length" class="more-steps"><template v-for="item in remaining" :key="item.title"><dt>{{item.title}}</dt><dd>{{item.action}}</dd></template></dl>
   </section>
-  <h3 v-if="result.matched.length||result.directory?.length||result.has_historical_schedule||!result.process_guides?.length">{{investment?'投资政策与技术标准':'政策与办理依据'}}</h3>
   <p v-if="!result.matched.length&&!result.directory?.length&&!result.has_historical_schedule&&!result.process_guides?.length" class="scope">{{scan.review_mode==='explore'?'资料库暂无匹配本次条件的政策条目。':'当前条件下暂无人工复核通过的政策条目。'}}{{investment?'这不代表项目已获批或能享受优惠。':'不能据此认定免税或无需许可。'}}</p>
-  <section v-if="result.directory?.length||result.has_historical_schedule" class="reference">
-   <strong>政策要点 · 待人工复核</strong>
-   <p class="scope">以下内容根据已收录资料整理，未计入报告。报价或申报前，请打开原文核对有效期、适用对象及办理条件。</p>
+  <section v-if="compact||result.has_historical_schedule" class="reference">
+   <div class="reference-head"><h3>{{investment?'投资政策与技术标准':'进口政策与办理条件'}}</h3><small>待人工复核 · 不计入报告</small></div>
+   <table v-if="compact" class="policy-points" aria-label="政策要点与原文">
+    <thead><tr><th scope="col">事项</th><th scope="col">关键条件</th><th scope="col">原文</th></tr></thead>
+    <tbody>
+     <tr v-for="doc in directory" :key="doc.source_id">
+      <th scope="row">{{doc.topic}}</th>
+      <td><strong v-if="doc.historical" class="history-tag">历史资料</strong>{{policyHighlight(doc)}}</td>
+      <td><a :href="doc.url" target="_blank" rel="noopener noreferrer" :aria-label="doc.topic+' · '+doc.publisher+'原文'" :title="[doc.publisher,doc.locator||doc.note?.locator].filter(Boolean).join(' · ')">查看原文 ↗</a></td>
+     </tr>
+    </tbody>
+   </table>
    <template v-if="result.has_historical_schedule">
     <button type="button" :disabled="loadingExtra" :aria-expanded="!!schedule" @click="schedule?schedule=null:previewSchedule()">{{loadingExtra?'正在加载…':schedule?'收起历史税表':'查看 2022 年历史税表对照'}}</button>
     <p v-if="extraError" role="alert">{{extraError}}</p>
     <TariffHistory v-if="schedule" :entry="schedule"/>
    </template>
-   <table v-if="result.directory.length" class="policy-points" aria-label="政策要点与原文">
-    <thead><tr><th scope="col">事项与来源</th><th scope="col">关键规定与适用范围</th><th scope="col">建议核对</th></tr></thead>
-    <tbody>
-     <tr v-for="doc in directory" :key="doc.source_id">
-      <th scope="row"><b>{{doc.topic}}</b>
-       <a :href="doc.url" target="_blank" rel="noopener noreferrer" :title="doc.locator || doc.publisher">{{doc.publisher}} ↗</a>
-      </th>
-      <td><strong v-if="doc.historical" class="history-tag">历史或草案 · 不计入报价</strong>
-       <small v-if="doc.start||doc.end">{{doc.start&&doc.end?doc.start+' 至 '+doc.end:doc.start?'自 '+doc.start+' 起':'截至 '+doc.end}}</small>
-       {{doc.key_points||'暂无摘要，请查看原文。'}}
-      </td>
-      <td>{{checks[doc.source_id]||doc.action||'确认适用的商品、主体及申报日期。'}}</td>
-     </tr>
-    </tbody>
-   </table>
+   <p class="scope">{{reminder}}</p>
   </section>
+  <details v-if="compact">
+   <summary>查看{{investment?'投资准备':'报价准备'}}清单</summary>
+   <p>{{investment?result.boundary:guidance}}</p>
+   <dl><template v-for="item in result.checklist" :key="item.title"><dt>{{item.title}}</dt><dd>{{item.action}}</dd></template></dl>
+  </details>
   <VehicleBrief v-if="result.vehicle_brief" :brief="result.vehicle_brief" compact/>
   <TariffHistory v-if="result.tariff_history" :entry="result.tariff_history"/>
-  <template v-if="result.process_guides?.length">
-   <h3>办理参考 · {{result.process_guides.length}} 条</h3>
-   <p class="scope">已比对收录版本，未经人工复核。仅用于准备材料，实际税率和准入资格需另行核实。</p>
-   <article v-for="g in result.process_guides" :key="g.source_id">
-    <b>{{g.topic}}</b>
-    <p>{{g.note.text}}</p>
-    <p><b>准备建议　</b>{{g.note.action}}</p>
-    <small>{{g.note.locator}} · 原文核对 {{g.note.checked_on}}</small>
-    <a :href="g.url" target="_blank" rel="noopener noreferrer">{{g.publisher}} · v{{g.version}} ↗</a>
-   </article>
-  </template>
   <article v-for="r in result.matched" :key="r.source_id">
    <div class="topic"><b>{{r.topic}}</b><span :class="{pending:!r.reviewed}">{{r.reviewed?'原文已人工复核':'待复核线索'}}</span></div>
    <template v-if="r.note">
@@ -176,15 +168,16 @@ async function check(){
 .screening dl.more-steps{margin:0}
 .screening .check-plan h3{margin-top:0}
 .policy-points{width:100%;table-layout:fixed;border-collapse:collapse;font-size:14px;text-align:left}
-.policy-points th,.policy-points td{padding:13px 15px;border:1px solid #dce6eb;vertical-align:top;text-align:left}
+.policy-points th,.policy-points td{padding:10px 13px;border:1px solid #dce6eb;vertical-align:middle;text-align:left}
 .policy-points thead th{background:#eef6fa;color:#22475b}
 .policy-points th:first-child{width:23%}
-.policy-points th:last-child{width:31%}
-.policy-points a,.policy-points small,.history-tag{display:block;font-weight:400}
-.policy-points a{margin-top:5px}
-.history-tag{color:#90520d;font-size:13px}
-.screening .reference .scope{margin:4px 0 12px}
-.screening .reference button{display:block;color:#076984;background:#eef7fa;cursor:pointer;font:inherit;font-weight:600;border:1px solid #c5dfe9;border-radius:7px;padding:7px 13px;margin:0 0 14px}
+.policy-points th:last-child{width:104px}
+.policy-points a{white-space:nowrap}
+.history-tag{color:#90520d;font-size:13px;margin-right:8px}
+.reference-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.screening .reference-head h3{margin:0}
+.screening .reference .scope{margin-top:14px;font-size:13px}
+.screening .reference button{display:block;color:#076984;background:#eef7fa;cursor:pointer;font:inherit;font-weight:600;border:1px solid #c5dfe9;border-radius:7px;padding:7px 13px;margin:14px 0 0}
 .screening .criteria h2{font-size:18px;margin:0 0 5px}
 .screening{color:#17384b;font-size:14px;line-height:1.65;overflow-wrap:anywhere}
 .screening h2,.screening p,.screening dd{margin:0}
