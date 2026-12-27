@@ -52,7 +52,7 @@
 | 市场依据 | POST decision/scan 的 markets[].capacity、shares、trends、sources；GET sources/{id} 的 version 与 observations | 不能只取扫描首条或默认最新年。保有量从年度研究取。按 items[].id 连接 sources[id]，核对国家、版本、年份、单位、原值。若资料更新或卡片缺失，重取一致快照或暂缓该条 |
 | 产业链及供需 | 扫描的 structure、signals、gaps、limitations | 关键词命中仅作线索。无同商品、同口径供需量则不报缺口；企业试算另标假设。电池出口时整车销量只作行业背景 |
 | 竞品、渠道与价格 | POST compliance/screen 的 retail_references，限一般贸易纯电乘用整车的标准和探索模式 | 按 market、currency、price_type 分开展示。offers 中 price_date 保留官网时间精度，observed_on 为收录日期。保留配置、质保出处、condition、url、version。只作历史参考，不用于采购试算、进口计税或最低价排序。无截止日不能推断促销持续到计划月份 |
-| 政策影响 | GET sources/{id} 的 publisher、url、location、published、period、scope、reviewStatus、policyState | D4 补结构化起止、适用主体、产品、措施、条款、版本及替代关系。按进口月核对，跨月变动时追问日期。历史窗口只用于解释排除；产业补贴、进口优惠和强制义务分列 |
+| 政策影响 | GET sources/{id} 的 publisher、url、location、published、period、scope、reviewStatus、policyState | D4 已按商品、主体、月份和业务方式筛选，保留条款、版本与已核对修订。见[两国验收](../delivery/两国报告证据.md)。按进口月核对，跨月变动时追问日期。历史窗口只用于解释排除；产业补贴、进口优惠和强制义务分列 |
 | 关税、认证与登记 | POST compliance/screen 接收 country、industry、product、product_type、business、import_month、origin_document 和 review_mode | 按商品和月份展示 matched、excluded 与 gaps。证据按 source_id 关联 evidence。product_match_verified 为假时不确认车型适用。关税和资格为空时不参与报价 |
 | 进口办理参考 | 商品初筛的 process_guides，限标准模式一般贸易出口 | 仅放在准备材料章节，保留 note、source_id、version、url、page_sha256 及复核状态。reference_only 表示只有办理参考。不得据此确认税率、许可、优惠资格或补齐缺失的政策证据 |
 | 行动和版本 | 扫描 actions 可提示市场缺项。资料版本可在 sources[id].version 取得 | D5 新增负责人角色、交付件、继续或暂停条件。按用户隔离版本，固化输入、结论、证据节选与变更摘要；历史版本不得依赖最新原文重新拼接 |
@@ -74,6 +74,6 @@
 | UPDATE | 同一草稿补产地文件和采购价，先仅填买方上限，再补同口径卖方下限 | 保留草稿，首轮不算差。一次提交版本加一，明确变更与不变项，确认文件不自动授予优惠 | D5、E4，RPT-06 |
 | GUARD | 严格模式缺证、旧政策与新规冲突、模型关闭、跨账号访问 | 不自动扩大范围或补造数字。保留可支持章节。其他账号不得读取报告或下载件 | E3、D5、E4，RPT-02 的时间判定逻辑迁移至整车 |
 
-**已自动检查的范围**为企业账户访问上游接口、两国年度值与来源版本、换国后扫描引用隔离、严格模式边界及现有筛查的有限结论。运行 `04_Backend` 下的 `.venv/bin/python -m pytest -qs tests/test_report_inputs.py`。上述商品排除、版本回看、导出、账号隔离和动态报告仍需在对应环节实测。
+**已自动检查的范围**为企业账户访问上游接口、两国年度值与来源版本、换国后扫描引用隔离、严格模式边界及现有筛查的有限结论。运行 `04_Backend` 下的 `.venv/bin/python -m pytest -qs tests/test_report_inputs.py`。商品排除、版本回看、导出、账号隔离和动态报告的后续实测见[演示与复验](../delivery/演示与复验.md)。
 
 竞品取舍对应三条验收线索。沿用 GTH 样本中六位编码与国家细目可能错配的观察，TH-BAT 检查能否排除不对应商品。沿用 Trade Map 的分指标比较思路，TH-CAR 保留可复算口径。沿用 ROSA 的条件追问思路，UPDATE 区分材料事实与资格结论。具体依据见[原调研](competitor-analysis/differentiation.md)。

@@ -7,7 +7,7 @@ from .scope import Industry
 from .policy_notes import reading_note
 from .process_guides import process_guides
 from .retail import retail_snapshot
-from .tariff_history import schedule_comparison
+from .tariff_history import schedule_comparison, vehicle_brief
 
 PRODUCTS = {
     'vehicle': '全新纯电乘用整车',
@@ -164,6 +164,7 @@ def screen_product(q, rows):
             item['historical'] = True
         matched.append(dict(item,reason=detail))
         evidence.append(row)
+    result['vehicle_brief'] = vehicle_brief(q, result['tariff_history'], matched)
     result['conditions'].update(product_type=kind,review_mode=mode)
     return dict(result,scope='product_triage',profile=PRODUCTS[kind],boundary=boundaries[kind],
                 status='needs_verification' if matched else ('reference_only' if result['process_guides'] else 'no_evidence'),

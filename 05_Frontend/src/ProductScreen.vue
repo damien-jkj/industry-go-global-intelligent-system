@@ -1,5 +1,6 @@
 <script setup>
 import RegistrationSteps from './RegistrationSteps.vue'
+import VehicleBrief from './VehicleBrief.vue'
 import TariffHistory from './TariffHistory.vue'
 import RetailReferences from './RetailReferences.vue'
 import {computed,ref,watch,onBeforeUnmount} from 'vue'
@@ -53,6 +54,7 @@ async function check(){
   <h3>{{result.profile}} · 核查重点</h3>
   <p class="boundary">{{result.boundary}}</p>
   <dl><template v-for="item in result.checklist" :key="item.title"><dt>{{item.title}}</dt><dd>{{item.action}}</dd></template></dl>
+  <VehicleBrief v-if="result.vehicle_brief" :brief="result.vehicle_brief"/>
   <TariffHistory v-if="result.tariff_history" :entry="result.tariff_history"/>
   <template v-if="result.process_guides?.length">
    <h3>办理参考 · {{result.process_guides.length}} 条</h3>

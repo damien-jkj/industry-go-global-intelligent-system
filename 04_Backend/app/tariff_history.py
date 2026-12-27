@@ -7,6 +7,7 @@ TABLES = json.loads((DATA / 'tariff_history.json').read_text('utf8'))
 ORIGIN = json.loads((DATA / 'acfta_vehicle_origin.json').read_text('utf8'))
 FILING = json.loads((DATA / 'acfta_filing.json').read_text('utf8'))
 VERIFICATION = json.loads((DATA / 'tariff_verification.json').read_text('utf8'))
+VEHICLES = json.loads((DATA / 'vehicle_evidence.json').read_text('utf8'))
 CODES = {
     '87038097': '轿车（Sedan）',
     '87038098': '其他乘用车（含旅行车、跑车，不含厢式客车）',
@@ -90,3 +91,43 @@ def schedule_comparison(q, kind, mode):
                     'available': '已有证明。请核对其是否覆盖本批车型、原产标准和对应协定。',
                     'unavailable': '暂无法提供原产证明。报价时先不计协定优惠。',
                 }[q.origin_document])
+
+
+def vehicle_brief(q, history, matched):
+    """Freeze the comparison basis and only reuse policy notes admitted for this request."""
+    if not history:
+        return None
+    source = VEHICLES[q.country]
+    notes = {r['source_id']: r for r in matched if r.get('note') and not r.get('historical')}
+    checks = []
+    for step in source['checks']:
+        if 'url' not in step:
+            item = notes.get(step['source_id'])
+            if item:
+                checks.append(dict(step, title=item['note']['locator'], url=item['url'],
+                                   version=item['version'], reviewed=item['reviewed'],
+                                   display_from=item['start'], display_until=item['end']))
+        elif not q.import_month or q.import_month >= step['display_from']:
+            checks.append(dict(step))
+    cross = source['crosscheck']
+    if q.import_month and q.import_month < cross['display_from']:
+        cross = None
+    ordinary = history['ordinary']['percent']
+    treaty = history['acfta']['percent']
+    checked = '2026-12-27'
+    if not q.import_month:
+        timing = '尚未选择进口月份。确定运输计划后，再按实际计税日期查询。'
+    elif q.import_month > checked[:7]:
+        timing = f'{q.import_month} 晚于资料核对月。报价先保留普通税率预算，实际计税时再查有效税表。'
+    else:
+        timing = f'{q.import_month} 仅为计划月份。尚无该批次实际计税日的税则回执。'
+    return dict(checked_on=checked, timing=timing, checks=checks, crosscheck=cross,
+                country=q.country, business=q.business, product_type='vehicle',
+                import_month=q.import_month, candidate_codes=[r['code'] for r in history['codes']],
+                formula='关税情景金额 = 计税价格 × 对应原表百分数 ÷ 100，差额 = 一般情景 − 协定情景',
+                status='planning_only', currency=source['currency'],
+                ordinary_percent=ordinary, treaty_percent=treaty,
+                difference_points=ordinary-treaty,
+                decision=('按原表，优先核实协定原产资格和证明。未确认前不要按免税向买方承诺。'
+                          if ordinary > treaty else
+                          '按原表，协定没有关税价差。先核实整车归类和进口方资格，再评估试销成本。'))

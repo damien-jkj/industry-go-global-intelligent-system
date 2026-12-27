@@ -353,3 +353,32 @@ def test_advance_classification_distinguishes_filing_from_decision():
         assert guide['status'] == 'date_rate_unverified'
         assert result['eligibility'] is None and result['tariff_rate'] is None
         assert screen(c, i, review_mode='standard')['tariff_history'] is None
+
+
+def test_vehicle_evidence_country_date_and_admission():
+    c = session('enterprise')
+    for i, delta, stages, domain in [
+        (0, 80, ['标准局许可','车型批准','整车报关'], 'customs.go.th'),
+        (2, 0, ['进口方用途','车型与变型登记','上路前登记'], 'peraturan.go.id'),
+    ]:
+        r = screen(c, i)
+        b = r['vehicle_brief']
+        assert b['status']=='planning_only' and '2027-01' in b['timing']
+        assert b['difference_points']==delta and domain in b['crosscheck']['url']
+        assert [s['stage'] for s in b['checks']]==stages
+        for s in b['checks']:
+            assert s['url'].startswith('https://')
+            assert s['version'] == 1 and s['source_id'] and not s['reviewed']
+            if 'display_until' in s:
+                assert s['source_id'] in ids(r)
+        assert b['country']==r['conditions']['country']
+        assert b['import_month']=='2027-01'
+        assert b['crosscheck']['version']==1 and not b['crosscheck']['reviewed']
+        assert r['tariff_rate'] is None and r['eligibility'] is None
+        assert '尚未选择' in screen(c,i,import_month=None)['vehicle_brief']['timing']
+        assert screen(c,i,import_month='2022-05')['vehicle_brief']['crosscheck'] is None
+        for kw in [dict(review_mode='standard'),dict(review_mode='strict'),
+                   dict(business='当地生产投资'),dict(hs='87038099'),dict(manufacture_country='日本')]:
+            assert screen(c,i,**kw)['vehicle_brief'] is None
+    assert screen(c,1)['vehicle_brief'] is None
+    assert screen(c,2,form='CKD',product_type='parts',product='整车散件')['vehicle_brief'] is None
