@@ -32,10 +32,19 @@ const stamp=t=>new Date(t).toLocaleString('zh-CN',{hour12:false})
 const show=n=>n==null?'—':n.toLocaleString('zh-CN',{maximumFractionDigits:4})
 const status=computed(()=>report.value?.changes.concat(report.value.updated_sections).map(k=>labels[k]).join('、'))
 const target=ref(null)
+const historyState=ref('idle')
+let refreshId=0
 async function refresh(){
- history.value=(await api.get('/reports')).data
+ const id=++refreshId
+ historyState.value='loading'
+ try{
+  const {data}=await api.get('/reports')
+  if(id===refreshId){history.value=data;historyState.value='ready'}
+ }catch{
+  if(id===refreshId)historyState.value='failed'
+ }
 }
-onMounted(async()=>{if(backendMode)try{await refresh()}catch{error.value='未能读取历史版本，请检查登录状态。'}})
+onMounted(()=>{if(backendMode)refresh()})
 function reset(){
  form.value=blank(form.value.country)
  report.value=null
@@ -65,12 +74,12 @@ async function run(path){
   sample.value=false
   await nextTick()
   target.value?.scrollIntoView({block:'start'})
-  try{await refresh()}catch{error.value='报告已载入，历史列表暂时无法刷新。'}
+  await refresh()
  }catch(e){
   const code=e.response?.status
   staleScan.value=e.response?.data?.detail?.code==='SCAN_CHANGED'
   error.value=staleScan.value?'扫描后市场资料已更新。请返回决策实验室重新扫描，或使用最新资料保留当前填写内容。':code===409?'已有更新版本，请在历史记录中选择最新版。':code===422?'请检查统计年度、进口月份和单价。单价请填写正整数。':'报告请求失败，请检查后端和登录状态。'
-  if(code===409)await refresh().catch(()=>{})
+  if(code===409)await refresh()
  }finally{busy.value=false}
 }
 function download(){
@@ -88,11 +97,15 @@ function printReport(){window.print()}
  <div class="toolbar tools">
   <h1>出海分析报告</h1>
   <span class="history-label">历史版本</span><select aria-label="查看历史版本" :disabled="busy||!history.length" :value="report?key(report):''" @change="run($event.target.value)">
-   <option value="" disabled>{{history.length?'查看历史版本':'暂无历史报告'}}</option>
+   <option value="" disabled>{{history.length?'查看历史版本':historyState==='loading'?'正在加载历史版本':historyState==='failed'?'历史版本加载失败':'暂无历史报告'}}</option>
    <option v-for="r in history" :key="key(r)" :value="key(r)">{{r.title}} · 第 {{r.version}} 版 · {{stamp(r.created)}}</option>
   </select>
   <button v-if="report" @click="reset" :disabled="busy">新建报告</button>
  </div>
+ <p v-if="historyState==='failed'" class="warning" role="alert">
+  历史列表暂时无法刷新，当前填写内容已保留。
+  <button type="button" :disabled="busy" @click="refresh">重新加载历史版本</button>
+ </p>
  <p v-if="!backendMode" class="warning">当前为离线演示，连接后端后可生成和保存报告。</p>
  <form v-else @submit.prevent="run()" :class="{viewing:report}">
   <fieldset :disabled="busy">
@@ -109,7 +122,7 @@ function printReport(){window.print()}
     <p class="hint">标准模式提供规则校验的统计与办理参考。严格模式仅用人工复核资料。探索模式含待复核线索。</p>
    </div>
    <article v-if="report" class="paper document">
-    <div class="toolbar"><strong class="tag">第 {{report.version}} 版 · {{latest?'最新版本':'历史版本'}}</strong>
+    <div class="toolbar"><strong class="tag">第 {{report.version}} 版 · {{!latest?'历史版本':historyState==='failed'?'最新状态未确认':historyState==='loading'?'正在核对版本':'最新版本'}}</strong>
      <button type="button" class="tools" @click="printReport">打印 / 保存 PDF</button>
      <button type="button" class="tools" @click="download">导出 JSON</button></div>
     <ReportAlerts :key="key(report)" :path="key(report)"/>

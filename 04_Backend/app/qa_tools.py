@@ -5,6 +5,7 @@ from datetime import date
 from .admission import admit, mode_for
 from .decision_service import valid_metric, comparable_gaps, metric_role
 from .markets import ISO
+from .qa_guidance import lookup_guide
 from .qa_retrieval import MODELS, expanded, topics_for, research, retail, price_request
 from .qa_service import GROUPS, conversation_context, prepare_question, retrieve
 
@@ -200,6 +201,8 @@ def quick_answer(body,rows):
     # A separate model-price question does not narrow national market statistics.
     clauses=re.split('[，,。?？;；]',raw)
     metric_scope=' '.join(c for c in clauses if not price_request(c) or intents(expanded(c)))
+    original_metrics=requested.copy()
+    missing_gap=False
     breakdown=unavailable_breakdown(metric_scope) if requested and not codes else ''
     if breakdown:
         requested=[]
@@ -247,6 +250,7 @@ def quick_answer(body,rows):
             pairs=comparable_gaps(metrics)
             if years:pairs=[g for g in pairs if g['period'] in map(str,years)]
             if not pairs:
+                missing_gap=True
                 notes.append(country+'缺少同产品、时期、地区和覆盖范围的需求量与可用供给量。销量只能说明已成交规模。可在市场详查的供需缺口页用订单与可交付数量试算。')
             for g in pairs[:3]:
                 answers.append(dict(text=f"{country} {g['period']} {g['product']}（{g['geography']}，{g['coverage']}）需求 {g['demand']:,} − 可用供给 {g['supply']:,} = {g['difference']:,} {g['unit']}。",source_ids=g['source_ids']))
@@ -325,7 +329,9 @@ def quick_answer(body,rows):
                         not policy and not topics_for(q) and not re.search('原因|建议|策略|如何进入|消费者|研究',q)))
     related,engine=([], 'off') if structured_only else supplement(body,raw,names,rows,ids)
     prep['semantic_status']=engine
-    return dict(related=related,answer='\n'.join(a['text'] for a in answers),status='answered' if ids else 'no_evidence',
+    guide=lookup_guide(q,names,codes=codes,missing_gap=missing_gap,breakdown=breakdown,
+                       requested=original_metrics,policy=policy,answered=bool(ids),mode=mode)
+    return dict(lookup_guide=guide,related=related,answer='\n'.join(a['text'] for a in answers),status='answered' if ids else 'no_evidence',
         direct_answers=answers,analogies=[],gaps=list(dict.fromkeys(notes)),evidence=[evidence[i] for i in ids],
         unreviewed_source_ids=[i for i in ids if evidence[i].get('reviewStatus')!='已人工复核'],
         model_used=False,query_preprocessing=prep,markets=names,scope_note=scope_note if answers else '',

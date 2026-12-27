@@ -143,3 +143,24 @@ def test_annual_range_and_granularity_followup():
     assert not ask('那Q1呢？',history=['泰国2025年销量'])['direct_answers']
     assert '138,000' in ask('2025年泰国全年销量')['answer']
     assert not ask('2020年至2025年销量')['direct_answers']
+
+
+def test_missing_lookup_has_directions_not_evidence():
+    first='泰国MG4一季度销量'
+    result=ask(first)
+    guide=result['lookup_guide']
+    assert not result['evidence'] and not result['direct_answers']
+    assert '首次登记' in guide['text'] and '当月值' in guide['text']
+    assert len(guide['links'])==1 and 'dlt.go.th' in guide['links'][0]['url']
+    assert len(guide['prompts'])==2
+    annual,price=[ask(prompt,history=[first]) for prompt in guide['prompts']]
+    assert '138,000' in annual['answer'] and not annual['lookup_guide']
+    assert price['direct_answers'][0]['retail']
+    assert 'gaikindo.or.id' in ask('印尼海豚销量')['lookup_guide']['links'][0]['url']
+    assert not ask(first,mode='strict')['lookup_guide']['prompts']
+
+
+def test_lookup_guide_respects_data_gaps():
+    assert '可交付量' in ask('泰国供需缺口')['lookup_guide']['text']
+    assert '税号' in ask('HS 99999999税率')['lookup_guide']['text']
+    assert not ask('泰国2025年销量')['lookup_guide']

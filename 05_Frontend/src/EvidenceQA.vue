@@ -60,7 +60,7 @@ function visibleNotes(result){
  const notes=result.gaps||[]
  return result.related?.length ? notes.filter(note=>!note.startsWith('没有找到能直接回答这个问题的资料')) : notes
 }
-function answerText(result,includeReading=false){return [result.notice,result.scope_note,result.assessment?.conclusion,result.assessment?.rationale,...(result.assessment?.limitations||[]),...(result.recommendations||[]).map(i=>i.text+'：'+i.rationale),result.general_advice,...(result.direct_answers||[]).map(i=>i.text),...(result.analogies||[]).map(i=>i.text),...visibleNotes(result),...(includeReading && result.related||[]).map(r=>'相关资料（仅供阅读） '+r.title+' '+(safeUrl(r.url)||''))].filter(Boolean).join('\n\n')}
+function answerText(result,includeReading=false){return [result.notice,result.scope_note,result.assessment?.conclusion,result.assessment?.rationale,...(result.assessment?.limitations||[]),...(result.recommendations||[]).map(i=>i.text+'：'+i.rationale),result.general_advice,...(result.direct_answers||[]).map(i=>i.text),...(result.analogies||[]).map(i=>i.text),...visibleNotes(result),...(includeReading && result.lookup_guide ? ['查找建议（非直接依据） '+result.lookup_guide.text,...result.lookup_guide.links.map(l=>l.label+' '+(safeUrl(l.url)||''))] : []),...(includeReading && result.related||[]).map(r=>'相关资料（仅供阅读） '+r.title+' '+(safeUrl(r.url)||''))].filter(Boolean).join('\n\n')}
 function historyBefore(chat,index){return chat.turns.slice(0,index).filter(t=>t.state==='done').slice(-3).flatMap(t=>[{role:'user',content:t.question.slice(0,2000)},{role:'assistant',content:answerText(t.result).slice(0,2000)||'本轮没有足够依据形成结论。'}])}
 async function run(chat,turn,index){
  const active={controller:new AbortController(),chat,turn};request.value=active;turn.state='pending';turn.error='';scrollBottom()
@@ -132,6 +132,16 @@ onMounted(check);onBeforeUnmount(stop)
        <div v-if="turn.result.analogies?.length" class="chat-answer-section"><h2>跨国与综合研究参考</h2><small>同主题参考，不作为目标国法规或税率依据。</small><div v-for="(item,n) in turn.result.analogies" :key="n" class="answer-paragraph"><p>{{item.text}}</p><div class="citation-row"><a v-for="id in item.source_ids" :key="id" :href="safeUrl(source(turn,id)?.url)" target="_blank" rel="noopener noreferrer">{{source(turn,id)?.country}} · {{source(turn,id)?.title||id}} ↗</a></div></div></div>
        <div v-if="visibleNotes(turn.result).length" class="chat-answer-section chat-gaps"><h2>{{turn.result.model_used?'仍需核查':'口径与限制'}}</h2><ul><li v-for="(gap,n) in visibleNotes(turn.result)" :key="n">{{gap}}</li></ul></div>
        <p v-if="!turn.result.assessment&&!turn.result.recommendations?.length&&!turn.result.general_advice&&!turn.result.direct_answers?.length&&!turn.result.analogies?.length&&!turn.result.gaps?.length" class="chat-empty-answer">本轮尚无足够依据支持结论，可以补充产品、年份或缩小问题范围。</p>
+       <section v-if="turn.result.lookup_guide" class="next-lookup" aria-label="查找建议">
+        <h3>接下来可以怎么查</h3>
+        <p>{{turn.result.lookup_guide.text}}</p>
+        <a v-for="link in turn.result.lookup_guide.links" :key="link.url" :href="safeUrl(link.url)" target="_blank" rel="noopener noreferrer">{{link.label}} ↗</a>
+        <small v-if="turn.result.lookup_guide.links.length">外部查询入口，未自动读取本次所需的数据。</small>
+        <div v-if="turn.result.lookup_guide.prompts.length">
+          <small>继续查库 · 点击填入提问框</small>
+          <button v-for="prompt in turn.result.lookup_guide.prompts" :key="prompt" type="button" :disabled="busy" @click="suggest(prompt)">{{prompt}}</button>
+        </div>
+       </section>
        <section v-if="turn.result.related?.length" class="semantic-reading" aria-label="语义补查结果">
          <h3>{{turn.result.direct_answers?.length?'可能相关的资料':'找到相关资料，尚无直接结论'}}</h3>
          <small>根据语义和关键词匹配，供阅读原文，未作为直接结论的依据。</small>
@@ -341,4 +351,10 @@ onMounted(check);onBeforeUnmount(stop)
 .semantic-reading a{font-size:14px;color:#106486;font-weight:600}
 .semantic-reading small{display:block;margin-top:5px;color:#5c7481}
 .semantic-reading p{font-size:14px;line-height:1.7;white-space:pre-line;margin:6px 0 0;overflow-wrap:anywhere}
+.next-lookup{margin:16px 0;padding:14px 18px;background:#f3f8fa;border-left:3px solid #39839e;color:#28485b;line-height:1.7;font-size:14px}
+.next-lookup h3{font-size:15px;margin:0}.next-lookup p{margin:5px 0}
+.next-lookup a,.next-lookup small{display:block}.next-lookup a{color:#076584;text-decoration:underline}
+.next-lookup small{color:#516c79;font-size:12px;margin-top:6px}
+.next-lookup button{background:white;border:1px solid #b6d3df;color:#125571;border-radius:8px;padding:7px 10px;margin:6px 8px 0 0}
+.next-lookup button:hover{background:#e1eff5}
 </style>
