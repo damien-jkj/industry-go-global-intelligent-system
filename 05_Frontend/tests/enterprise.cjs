@@ -255,6 +255,21 @@ async function verify(browser) {
   for(const [headers,expected] of [[analyst,404],[auth,401]]) {
     assert.equal((await page.request.get(origin+'/api/'+path,{headers})).status(),expected)
   }
+  await page.click('.voyage-logout')
+  await login('admin')
+  await nav('资料更新中心')
+  const desk=page.getByRole('region',{name:'关税资料核验'})
+  await page.getByRole('button',{name:/关税数据/}).click()
+  await desk.getByText('原文与采集记录').first().waitFor()
+  assert.equal(await desk.locator('article').count(),6)
+  assert.equal(await desk.locator('tbody tr').count(),10)
+  assert.equal(await desk.getByText('与基准一致',{exact:true}).count(),10)
+  await desk.getByRole('button',{name:'标记本版已阅'}).first().click()
+  await desk.getByRole('button',{name:'已阅 1'}).click()
+  assert.equal(await desk.locator('article').count(),1)
+  await desk.getByRole('button',{name:'税率冲突 0'}).click()
+  await desk.getByText('当前没有此类记录。').waitFor()
+  console.log('PASS tariff desk, ten extracted rates, snapshot receipt and filters')
   assert.deepEqual(errors,[])
   console.log('PASS IDN 115300 sales, no TH traces; analyst 404, revoked session 401, enterprise admin 403')
 }

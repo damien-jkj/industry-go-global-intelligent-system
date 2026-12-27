@@ -1,5 +1,7 @@
 """Run one scheduler process with the SAME MySQL/model environment as the API."""
 import argparse
+import os
+from concurrent.futures import ThreadPoolExecutor
 import sys
 import time
 from pathlib import Path
@@ -44,8 +46,19 @@ def main():
     args = parser.parse_args()
     if args.poll_seconds < 30:
         parser.error('poll-seconds must be at least 30')
+    task = None
+    worker = None
+    if os.getenv('TARIFF_SYNC') == '1':
+        from app.tariff_monitor import scheduled
+        worker = ThreadPoolExecutor(max_workers=1)
     try:
         while True:
+            if worker and (task is None or task.done()):
+                if task and task.exception():
+                    print('Tariff poll failed:', type(task.exception()).__name__, flush=True)
+                task = worker.submit(scheduled)
+                if args.once:
+                    task.result()
             result = run_cycle()
             if args.once:
                 return int(result is None or 'failed' in result.values())
@@ -53,6 +66,9 @@ def main():
     except KeyboardInterrupt:
         print('Scheduler stopped')
         return 0
+    finally:
+        if worker:
+            worker.shutdown(wait=True)
 
 
 if __name__ == '__main__':

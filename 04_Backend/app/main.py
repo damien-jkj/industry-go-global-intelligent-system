@@ -9,6 +9,7 @@ from .screening import ScreeningRequest, screen_product
 from .store import read_sources,current_user
 from .routes import router
 from .update_routes import router as update_router
+from .tariff_routes import router as tariff_router
 from .discovery_routes import router as discovery_router
 from .academic_routes import router as academic_router
 
@@ -46,6 +47,7 @@ def screen(request: ScreeningRequest,user=Depends(current_user)):
 
 app.include_router(router)
 app.include_router(update_router)
+app.include_router(tariff_router)
 
 app.include_router(discovery_router)
 

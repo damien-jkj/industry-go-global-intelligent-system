@@ -1,4 +1,5 @@
 <script setup>
+import ReportAlerts from './ReportAlerts.vue'
 import RegistrationSteps from './RegistrationSteps.vue'
 import ReportAnalysis from './ReportAnalysis.vue'
 import VehicleBrief from './VehicleBrief.vue'
@@ -111,6 +112,7 @@ function printReport(){window.print()}
     <div class="toolbar"><strong class="tag">第 {{report.version}} 版 · {{latest?'最新版本':'历史版本'}}</strong>
      <button type="button" class="tools" @click="printReport">打印 / 保存 PDF</button>
      <button type="button" class="tools" @click="download">导出 JSON</button></div>
+    <ReportAlerts :key="key(report)" :path="key(report)"/>
     <h1>{{input.country}} · {{products[input.product_type]}}</h1>
     <p>{{input.business}}　·　{{input.market_year}} 年市场数据　·　{{modeNames[input.review_mode]}}　·　{{stamp(report.created)}} 生成</p>
     <p v-if="importing">中国发货　·　计划进口 {{input.import_month||'未定'}}　·　原产地文件{{docs[input.origin_document]}}</p>
