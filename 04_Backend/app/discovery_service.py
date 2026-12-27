@@ -1,4 +1,5 @@
 """Bounded discovery from official listing pages, separate from existing URL monitoring."""
+from .refresh_service import read_failure
 import hashlib,json,re,time,uuid
 from html.parser import HTMLParser
 from urllib.parse import urljoin,urlparse,urlunparse,parse_qsl,urlencode,unquote
@@ -6,6 +7,7 @@ from urllib.robotparser import RobotFileParser
 import httpx
 from sqlalchemy import select,insert,update
 from sqlalchemy.exc import IntegrityError
+from .watch_settings import get_options
 from .database import engine,metadata,watches,refresh_jobs,discoveries,sources
 from .store import read_sources
 from .refresh_service import valid_url,fetch_text,make_summary,ensure_watch
@@ -128,6 +130,10 @@ def scan(feed_id,actor,use_ai=True,scheduled=False,filters=None):
         if scheduled:claim=claim.where(watches.c.enabled==1,watches.c.next_due<=now)
         if c.execute(claim.values(lease_until=now+1800)).rowcount!=1:return {'status':'busy','feed_id':feed_id}
         watch=c.execute(select(watches).where(watches.c.source_id==feed_id)).mappings().one()
+        if scheduled:
+            saved=get_options(c,feed_id)
+            use_ai=saved.get('use_ai',False)
+            policy=filter_options(saved.get('filters'))
         job=uuid.uuid4().hex;c.execute(insert(refresh_jobs).values(id=job,source_id=feed_id,actor=actor,started=now,status='running'))
     counts={'links':0,'fetched':0,'added':0,'duplicates':0,'irrelevant':0,'failed':0,'deferred':0,'filtered':0};errors=[];state='failed';filter_reasons={};filtered_samples=[]
     with e.connect() as c:previous=list(c.execute(select(discoveries.c.url)).scalars())
@@ -189,9 +195,16 @@ def scan(feed_id,actor,use_ai=True,scheduled=False,filters=None):
                         counts['added']+=1;known.add(final);hashes.add(digest)
                     except IntegrityError:counts['duplicates']+=1
                 except Exception as exc:
-                    counts['failed']+=1;errors.append(type(exc).__name__)
-    except Exception as exc:errors.append(type(exc).__name__+(': HTTP '+str(exc.response.status_code) if isinstance(exc,httpx.HTTPStatusError) else ': '+str(exc)[:100]))
+                    counts['failed']+=1;errors.append(read_failure(exc))
+    except Exception as exc:
+        state='failed'
+        errors.append(read_failure(exc))
     finally:
+        if state == 'completed' and counts['failed']:
+            processed = counts['added'] + counts['filtered'] + counts['duplicates']
+            state = 'partial' if processed else 'failed'
+            if not errors:
+                errors.append('站点规则不允许读取原文')
         # Keep valid JSON within the existing 300-character job column.
         codes={'navigation':'N','thin_content':'T','country_scope':'C','industry_scope':'I','no_quantity':'Q','low_relevance':'R'}
         summary={'counts':counts,'filter_counts':{codes[k]:v for k,v in filter_reasons.items()},'notes':[n[:50] for n in errors[:1]]}
@@ -199,7 +212,7 @@ def scan(feed_id,actor,use_ai=True,scheduled=False,filters=None):
         if len(message)>300:
             summary['notes']=[];message=json.dumps(summary,ensure_ascii=False,separators=(',',':'))
         with e.begin() as c:
-            c.execute(update(watches).where(watches.c.source_id==feed_id).values(last_checked=time.time(),last_success=time.time() if state!='failed' else watch['last_success'],next_due=time.time()+watch['interval_hours']*3600,lease_until=0))
+            c.execute(update(watches).where(watches.c.source_id==feed_id).values(last_checked=time.time(),last_success=time.time() if state=='completed' else watch['last_success'],next_due=time.time()+watch['interval_hours']*3600,lease_until=0))
             c.execute(update(refresh_jobs).where(refresh_jobs.c.id==job).values(status=state,message=message,finished=time.time()))
     return {'job_id':job,'feed_id':feed_id,'status':state,**counts,'notes':errors[:5],'filter_reasons':filter_reasons,'filtered_samples':filtered_samples,'filter_policy':policy}
 

@@ -1,15 +1,22 @@
-﻿# 远航 · 前端交互原型
+# 远航前端
 
-依据项目计划书与 issue #3，使用 Vue 3 + Vite + Element Plus + ECharts + Axios。
+使用 Vue 3、Vite、Element Plus、ECharts 和 Axios。分离启动请按[项目说明](../README.md)运行 API，或用[组员启动脚本](../04_Backend/TEAM_DEMO.md)在同一端口提供网页和 API。
 
-```powershell
-cd D:\软工管\05_Frontend
-npm install
-npm run dev
+在 05_Frontend 目录运行以下命令。Windows PowerShell 的变量写法见项目说明。
+
+```sh
+npm ci
+VITE_USE_BACKEND=true VITE_API_BASE_URL=http://127.0.0.1:8000/api npm run dev
+node --test tests/*.test.js
 ```
 
-打开终端显示的地址，默认 http://127.0.0.1:5173 。构建：`npm run build`。
+## 桌面端复验
 
-四个页面：首页、市场看板、合规筛查、AI 智能问答。详见 DESIGN.md。
-所有政策和问答均为明确标识的演示占位；未连接真实后端或 AI。
-地图为东南亚位置示意，精确世界底图待接入。接口提案见 src/api.js。
+按照[隔离预览](../04_Backend/REPRODUCE.md)先构建同源前端，再使用临时 MySQL 和年度快照启动 8173 端口。浏览器脚本要求 Node 能加载 Playwright 且已安装 Chrome。两套脚本会检查隔离标记，禁止在日常数据库上运行。
+
+```sh
+CHROME_CHANNEL=chrome node tests/enterprise.cjs
+CHROME_CHANNEL=chrome node tests/integration.cjs
+```
+
+第一套检查会话、权限、审核、指标、商品筛查和报告版本。第二套检查首页、市场排名、国别简报、准入、问答和 Word 导出。完整复验前应重新启动临时库，以免上次的已阅标记影响断言。

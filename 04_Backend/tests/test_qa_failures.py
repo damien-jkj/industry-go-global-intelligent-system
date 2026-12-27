@@ -98,3 +98,14 @@ def test_no_retry_when_total_budget_is_nearly_used(monkeypatch):
     monkeypatch.setattr(qa.httpx,'post',respond)
     with pytest.raises(HTTPException):qa.model_json([])
     assert len(calls)==1
+
+
+def test_duplicate_response_fields_are_not_silently_overwritten(monkeypatch):
+    configure(monkeypatch)
+    def post(*a, **kw):
+        return httpx.Response(200,request=httpx.Request('POST','https://test.invalid'),
+            json={'choices':[{'message':{'content':'{"summary":{"ref":"M1","ref":"P1"}}'}}]})
+    monkeypatch.setattr(qa.httpx,'post',post)
+    with pytest.raises(HTTPException) as exc:
+        qa.model_json([])
+    assert exc.value.detail['code']=='MODEL_RESPONSE_INVALID'

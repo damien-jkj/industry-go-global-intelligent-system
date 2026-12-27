@@ -1,0 +1,12 @@
+{
+  "heading": "8703",
+  "schedule": "HS 2017",
+  "threshold_percent": 40,
+  "formula": "区域价值成分（RVC）＝（离岸价 − 非原产材料价值）÷ 离岸价 × 100%",
+  "scope": "东盟公布的 HS 2017 附件 B 第 87 章未单列 8703，第 4 条的通用税目改变路径也未列第 87 章。按该版规则，使用非原产材料的整车需核对区域价值成分和最终生产工序。全部使用原产材料的情形另按第 2 条核对。",
+  "condition": "最终生产工序须在协定成员方完成。还要核对申报日采用的规则版本、运输条件和原产证明。仅从中国发货不能证明原产资格。",
+  "sources": [
+    {"title":"协定原产地规则 · 第 2、4、5、8、14 条","url":"https://asean.org/wp-content/uploads/2021/09/02-ANNEX-1-ACFTA-Ugrading-Protocol-ACFTAROO-text-22Nov2015_13.15-f....pdf"},
+    {"title":"产品特定规则 · 附件 B 第 87 章","url":"https://asean.org/wp-content/uploads/2021/09/02b-ANNEX-1-Attachment-B-ACFTA-Upgrading-Protocol_-Attachment-B_PSR-in....pdf"}
+  ]
+}

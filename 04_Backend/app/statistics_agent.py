@@ -21,6 +21,7 @@ from .update_routes import admin
 
 from .markets import ISO
 from . import extra_feeds as extra
+from .snapshot_evidence import SCOPES as SNAPSHOT_SCOPES
 FEEDS={
     2:('IEA EV charging points','charging points'),6:('UN Comtrade HS 870380','USD'),
     0:('electric-car-sales','Electric cars sold'),
@@ -192,7 +193,12 @@ def save(field,values,countries,actor,audit=None):
                 continue
             existing=known[country,y]
             if existing:
-                if v not in existing:
+                if len(existing)>1:
+                    previous='、'.join(str(value) for value in sorted(existing))
+                    summary['conflicts'].append(
+                        f'{country} {y} 年，库内已有不同统计值 {previous}{unit}，本次来源为 {v}{unit}，请复核'
+                    )
+                elif v not in existing:
                     summary['conflicts'].append(f'{country} {y} 年，来源更新为 {v}{unit}，请复核')
                 else:
                     summary['skipped']+=1
@@ -211,9 +217,9 @@ def save(field,values,countries,actor,audit=None):
                      summary=metric+'，'+'、'.join(f"{m['period']} 年 {m['value']}{unit}" for m in obs),
                      location=slug+' / '+code,scope='car × electric，12 个月注册量合计，不等于销量' if field==3 else '纯电及插电混动乘用车，年度统计',
                      impact='可按年度对照同口径指标',status='待核对',reviewStatus='待人工复核',reviewedAt=None,
-                     curation='ai',delivery='统计采集 Agent · CSV',observations=obs)
+                     curation='rule',delivery='统计采集 Agent · CSV',observations=obs)
             if field in (2,6):
-                scope='HS 870380，全球伙伴进口金额（当年美元），不等于销量' if field==6 else '公共充电点，快慢充合计，不等于充电站数量'
+                scope=SNAPSHOT_SCOPES[field]
                 row.update(publisher=owner,scope=scope,delivery='统计采集 Agent · 官方表格')
                 for m in obs:
                     m['coverage']=scope

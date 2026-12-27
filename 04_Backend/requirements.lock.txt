@@ -27,3 +27,8 @@ starlette==1.10.0
 typing-inspection==0.4.5
 typing_extensions==4.16.0
 uvicorn==0.55.0
+reportlab==5.2.0
+markdown-it-py==4.4.0
+mdurl==0.1.2
+pillow==13.0.0
+charset-normalizer==3.5.3

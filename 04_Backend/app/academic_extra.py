@@ -134,6 +134,8 @@ def request_page(provider,query,params,page,clean,doi):
                 items.append({'id':entry.findtext('a:id','',ns),'title':entry.findtext('a:title','',ns),'abstract':entry.findtext('a:summary','',ns),'published':entry.findtext('a:published','',ns),'doi':entry.findtext('x:doi','',ns),'journal_ref':entry.findtext('x:journal_ref','',ns),'authors':[a.findtext('a:name','',ns) for a in entry.findall('a:author',ns)]})
             ended=len(items)<50
     except ProviderError:raise
+    except httpx.HTTPStatusError as exc:
+        raise ProviderError(f'{provider.upper()}_HTTP_{exc.response.status_code}') from None
     except Exception as exc:raise ProviderError(provider.upper()+'_REQUEST_FAILED_'+type(exc).__name__) from None
     result=[]
     for row in items:

@@ -1,0 +1,50 @@
+{
+  "as_of": "2026-12-27",
+  "version": "HS22",
+  "products": {
+    "870360": {
+      "label": "插电混动（点燃式发动机）",
+      "id": "hs22-870360"
+    },
+    "870370": {
+      "label": "插电混动（压燃式发动机）",
+      "id": "hs22-870370"
+    },
+    "870380": {
+      "label": "仅由电动机驱动",
+      "id": "hs22-870380"
+    }
+  },
+  "markets": {
+    "泰国": {
+      "MFN": {
+        "year": "2026",
+        "source": "WTO IDB"
+      },
+      "NON-MFN": {
+        "year": "2026",
+        "source": "Multiple"
+      }
+    },
+    "印度尼西亚": {
+      "MFN": {
+        "year": "2025",
+        "source": "WTO IDB"
+      },
+      "NON-MFN": {
+        "year": "2025",
+        "source": "Multiple"
+      }
+    }
+  },
+  "sources": [
+    {
+      "url": "https://api.wto.org/ttd-standard/reference/hs-products",
+      "sha256": "18caebb97e5af252a435d99fbb88c32e34ff4d36ea8b93584e26d883359eb5f0"
+    },
+    {
+      "url": "https://api.wto.org/ttd-standard/reference/data-availability/overall",
+      "sha256": "edae80e964a55bc8363c02fd0d263a508a810864ba2d4b420b9994070c9b9432"
+    }
+  ]
+}

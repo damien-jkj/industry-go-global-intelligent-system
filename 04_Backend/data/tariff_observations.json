@@ -1,0 +1,62 @@
+{
+  "th-base": {
+    "rates": {
+      "87038097": 80.0,
+      "87038098": 80.0
+    },
+    "digest": "45b0d9b72254eb9c4ac7150ee054ed7edc654376a5080a3772f182272c1ec024",
+    "status": "ok",
+    "attempts": [],
+    "url": "https://thaitr.dft.go.th/storage/measure_info/385E5JkByOlpebXTRI7Sl238lJJI7ZIVlLRahzee.pdf",
+    "bundled": true,
+    "fetched_at": "2026-12-27T02:10:25.931137+00:00"
+  },
+  "th-acfta": {
+    "rates": {
+      "87038097": 0,
+      "87038098": 0
+    },
+    "digest": "0abfec5a8266f7b12b768439c89dde40020113119315c2bb25b2853f184a4f5a",
+    "status": "ok",
+    "attempts": [],
+    "url": "https://old-www.customs.go.th/data_files/70b31bc6bcfb5f69586d724cba929620.pdf",
+    "bundled": true,
+    "fetched_at": "2026-12-27T02:11:28.500012+00:00"
+  },
+  "id-base": {
+    "rates": {
+      "87038097": 50.0,
+      "87038098": 50.0
+    },
+    "digest": "ae0caa3d9f49fbdd3378af0ff4cbf84350cfe29f28ef767d07e2a063bf5e1fd6",
+    "status": "ok",
+    "attempts": [],
+    "url": "https://peraturan.bpk.go.id/Home/Download/209374/26_PMK.010_2022.pdf",
+    "bundled": true,
+    "fetched_at": "2026-12-27T02:18:08.518003+00:00"
+  },
+  "id-acfta": {
+    "rates": {
+      "87038097": 50.0,
+      "87038098": 50.0
+    },
+    "digest": "1d4ac159cc52174d6a6689a7b8fd39e8819f617fb3f47f6bc0a4208f68787d66",
+    "status": "ok",
+    "attempts": [],
+    "url": "https://jdih.kemenkeu.go.id/api/download/ebf77dc1-1293-4f63-9add-8051813844bf/46~PMK.010~2022Per.pdf",
+    "bundled": true,
+    "fetched_at": "2026-12-27T02:14:28.759970+00:00"
+  },
+  "id-bkpm": {
+    "rates": {
+      "87038097": 50.0,
+      "87038098": 50.0
+    },
+    "digest": "b7a0d354a1c872b0607c2043082fdc72fe503a8c043f87475d9316d8f8ff491b",
+    "status": "ok",
+    "attempts": [],
+    "url": "https://jdih-storage.bkpm.go.id/jdih/jdih/2024PermeninveshilBKPM001-.pdf",
+    "bundled": true,
+    "fetched_at": "2026-12-27T02:11:23.813141+00:00"
+  }
+}

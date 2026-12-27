@@ -1,0 +1,81 @@
+{
+  "泰国": {
+    "currency": "THB",
+    "crosscheck": {
+      "title": "泰国海关 · 2023 财年电动车简报",
+      "url": "https://www.customs.go.th/data_files/76e6fcbebe4271d4afa38a0d85339014.pdf#page=1",
+      "finding": "海关曾说明，从中国进口的电动车可通过中国—东盟协定享受免税。该历史路径与 EV3.5 项目补贴分开核对。",
+      "source_id": "TH-CUSTOMS-EV-FY2566",
+      "version": 1,
+      "display_from": "2023-05",
+      "reviewed": false
+    },
+    "checks": [
+      {
+        "stage": "标准局许可",
+        "finding": "泰国标准局答复，纯电驱动的私人乘用车按一般标准 TIS 3026-2563 处理，就该标准无需向该局申请进口许可。",
+        "action": "先确认车辆仅由电机驱动，再按具体配置复查强制标准清单。该答复不覆盖其他部门或其他部件。",
+        "title": "TISI 第 818 号答复 · 2022-08-24",
+        "url": "https://service.tisi.go.th/tisi-webboard/web/index.php?id=818&r=question%2Fview",
+        "source_id": "TH-TISI-818",
+        "version": 1,
+        "display_from": "2022-09",
+        "reviewed": false
+      },
+      {
+        "stage": "车型批准",
+        "source_id": "TH-DLT-EV-TYPE-2565",
+        "finding": "进口销售的 M1 乘用车至少四轮、含驾驶员不超过 9 座。小批量试销不能沿用自用车辆数量门槛。",
+        "action": "核对设计车速、电驱和储能系统、批准证书版本与生产一致性（COP）。"
+      },
+      {
+        "stage": "整车报关",
+        "finding": "海关整车申报说明列出品牌、车型、年款、车架号等逐车信息。",
+        "action": "请进口方按车核对整车详情证明、发票，以及本批适用的优惠证明或许可证。",
+        "title": "泰国海关 · 整车电子申报材料",
+        "url": "https://www.customs.go.th/data_files/b37c2ffc30608fcd8489833852ee8530.pdf",
+        "source_id": "TH-CUSTOMS-CBU-NSW",
+        "version": 1,
+        "display_from": "2026-12",
+        "reviewed": false
+      }
+    ]
+  },
+  "印度尼西亚": {
+    "currency": "IDR",
+    "crosscheck": {
+      "title": "印尼投资部第 1/2024 号条例 · 附件 IV",
+      "url": "https://peraturan.go.id/files/peraturan-bkpm-no-1-tahun-2024.pdf#page=13",
+      "finding": "该附件把两个候选税目列为整车，最惠国税率均列 50%。协定待遇另查财政部税表，不能套用散件税率或已到期的项目优惠。",
+      "source_id": "ID-BKPM-1-2024-IV",
+      "version": 1,
+      "display_from": "2024-12",
+      "reviewed": false
+    },
+    "checks": [
+      {
+        "stage": "进口方用途",
+        "source_id": "ID-TRADE-API-2025",
+        "finding": "经销转售和生产自用对应不同进口商类型。",
+        "action": "核对实际进口方的 NIB。若持 API-P 却计划转售，请其列明适用例外及证明。"
+      },
+      {
+        "stage": "车型与变型登记",
+        "finding": "按第 3、9、13 条，整车进口企业须办理车型与变型登记（TPT），登记凭证自签发起有效一年。第 14 条另列例外。",
+        "action": "核对拟进口配置与凭证有效期，索取试验合格证明、FOB 价格声明及维修厂认证或售后承诺协议。",
+        "title": "印尼工业部第 34/2019 号条例 · 第 3、9、13、14 条",
+        "url": "https://www.peraturan.go.id/files/BN%2B1235-2019.pdf#page=7",
+        "source_id": "ID-IND-34-2019",
+        "version": 1,
+        "display_from": "2020-01",
+        "reviewed": false
+      },
+      {
+        "stage": "上路前登记",
+        "source_id": "ID-POLRI-CBU-2021",
+        "finding": "车型登记和逐车上牌分开办理。申请 STNK 时要附 BPKB 登记凭据。",
+        "action": "逐车核对车架号、SUT、SRUT 和进口证明，详见下方首次登记清单。"
+      }
+    ]
+  }
+}

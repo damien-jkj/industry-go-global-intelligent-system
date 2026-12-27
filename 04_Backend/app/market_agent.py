@@ -26,12 +26,14 @@ def reconcile(items):
     for item in items:
         origins[origin_key(item['origin'])].append(item['value'])
     values = []
+    exact_conflict = False
     for origin, group in origins.items():
         precise = [i['value'] for i in items if origin_key(i['origin'])==origin and not i['qualifier']]
+        exact_conflict |= len(set(precise)) > 1
         values.append(median(precise or group))
     center = median(values)
     mad = median(abs(x-center) for x in values)
-    conflict = any(max(v)-min(v)>max(v)*.05 for v in origins.values())
+    conflict = exact_conflict or any(max(v)-min(v)>max(v)*.05 for v in origins.values())
     conflict |= max(values)-min(values)>max(values)*.05
     outliers = [i['id'] for i in items if len(values)>=3 and
                 abs(i['value']-center)>max(3*1.4826*mad,abs(center)*.05)]
