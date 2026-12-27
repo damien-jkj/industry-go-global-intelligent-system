@@ -16,8 +16,8 @@ const request=computed(()=>({
  origin_document:props.form.business==='一般贸易出口'?props.form.document:'unknown'
 }))
 const investment=computed(()=>props.form.business==='当地生产投资')
-const schedule=ref(null),extra=ref(null),loadingExtra=ref(false),extraError=ref('')
-async function preview(){
+const schedule=ref(null),loadingExtra=ref(false),extraError=ref('')
+async function previewSchedule(){
  if(loadingExtra.value||props.changed||props.scan.review_mode!=='standard')return
  const id=sequence
  loadingExtra.value=true
@@ -26,12 +26,17 @@ async function preview(){
   const {data}=await screenCompliance({...request.value,review_mode:'explore'})
   if(id!==sequence)return
   schedule.value=data.tariff_history
-  const ids=new Set(props.result.directory.map(d=>d.source_id))
-  extra.value=data.matched.filter(r=>ids.has(r.source_id)).map(r=>({...r,source:data.evidence.find(e=>e.id===r.source_id)}))
+  if(!schedule.value)extraError.value='当前条件暂无可对照的历史税表。'
  }catch{
-  if(id===sequence)extraError.value='暂时无法加载待复核资料，请重试。'
+  if(id===sequence)extraError.value='暂时无法加载历史税表，请重试。'
  }finally{if(id===sequence)loadingExtra.value=false}
 }
+const checks={
+ 'BOI-GUIDE-2026-EV-STANDARDS':'将拟投产车型的电驱、制动和碰撞试验报告与项目要求逐项比对，列出缺少的检测文件。',
+ 'BOI-GUIDE-2026-MIT':'请采购团队按供应商整理零部件产地和采购金额，再向 BOI 确认比例计算口径、证明材料和申请期限。',
+ 'CUSTOMS-ACFTA-FORME':'向供应商确认能否提供对应批次的原产证明，请进口方按商品税号和运输路线核对享惠条件。'
+}
+const directory=computed(()=>[...(props.result?.directory||[])].sort((a,b)=>Number(a.historical)-Number(b.historical)))
 const guidance=computed(()=>{
  if(props.form.type!=='vehicle')return props.result.boundary
  const month=props.form.month
@@ -56,7 +61,7 @@ const overview=computed(()=>{
 })
 const remaining=computed(()=>props.result?.checklist.filter(i=>!overview.value.some(([,text])=>text===i.action))||[])
 let sequence=0,timer
-function invalidate(){clearTimeout(timer);sequence++;schedule.value=null;extra.value=null;loadingExtra.value=false;extraError.value='';busy.value=false;error.value='';emit('result',null)}
+function invalidate(){clearTimeout(timer);sequence++;schedule.value=null;loadingExtra.value=false;extraError.value='';busy.value=false;error.value='';emit('result',null)}
 watch([request,()=>props.changed,()=>props.scan.generated_at],()=>{
  invalidate()
  if(!props.changed)timer=setTimeout(check,220)
@@ -105,27 +110,28 @@ async function check(){
   <h3 v-if="result.matched.length||result.directory?.length||result.has_historical_schedule||!result.process_guides?.length">{{investment?'投资政策与技术标准':'政策与办理依据'}}</h3>
   <p v-if="!result.matched.length&&!result.directory?.length&&!result.has_historical_schedule&&!result.process_guides?.length" class="scope">{{scan.review_mode==='explore'?'资料库暂无匹配本次条件的政策条目。':'当前条件下暂无人工复核通过的政策条目。'}}{{investment?'这不代表项目已获批或能享受优惠。':'不能据此认定免税或无需许可。'}}</p>
   <section v-if="result.directory?.length||result.has_historical_schedule" class="reference">
-   <template v-if="!extra">
-    <strong v-if="result.directory.length">待复核原文 · {{result.directory.length}} 条</strong>
-    <p class="scope">仅供查阅，不计入报告。{{result.has_historical_schedule?'可展开查看 2022 年税目、一般税率与协定税率对照。':''}}</p>
-   <button v-if="!extra" type="button" :disabled="loadingExtra" @click="preview">{{loadingExtra?'正在查找…':result.has_historical_schedule?'展开历史税表与政策摘要':'展开政策摘要与适用条件'}}</button>
-    <a class="source-row" v-for="doc in result.directory" :key="doc.source_id" :href="doc.url" target="_blank" rel="noopener noreferrer">
-     <b>{{doc.topic}}{{doc.historical?'（历史）':''}}</b><span>{{doc.publisher}} ↗</span>
-    </a>
-   </template>
-   <p v-if="extraError" role="alert">{{extraError}}</p>
-   <template v-if="extra">
-    <b>{{extra.length?'待复核资料 · '+extra.length+' 条':'历史税表 · 待复核'}}</b>
-    <p class="scope">本次查看不改变报告资料范围。请对照原文核实项目适用性及有效期。</p>
-    <button @click="extra=null">收起摘要</button>
+   <strong>政策要点 · 待人工复核</strong>
+   <p class="scope">以下内容根据已收录资料整理，未计入报告。报价或申报前，请打开原文核对有效期、适用对象及办理条件。</p>
+   <template v-if="result.has_historical_schedule">
+    <button type="button" :disabled="loadingExtra" :aria-expanded="!!schedule" @click="schedule?schedule=null:previewSchedule()">{{loadingExtra?'正在加载…':schedule?'收起历史税表':'查看 2022 年历史税表对照'}}</button>
+    <p v-if="extraError" role="alert">{{extraError}}</p>
     <TariffHistory v-if="schedule" :entry="schedule"/>
-    <article v-for="r in extra" :key="r.source_id">
-     <b>{{r.topic}}</b>
-     <p>{{r.note?.text || r.source?.summary || r.source?.title}}</p>
-     <small>{{r.note?.locator || r.source?.period}}</small>
-     <a :href="r.url" target="_blank" rel="noopener noreferrer">{{r.source?.publisher}} · 查看原文 ↗</a>
-    </article>
    </template>
+   <table v-if="result.directory.length" class="policy-points" aria-label="政策要点与原文">
+    <thead><tr><th scope="col">事项与来源</th><th scope="col">关键规定与适用范围</th><th scope="col">建议核对</th></tr></thead>
+    <tbody>
+     <tr v-for="doc in directory" :key="doc.source_id">
+      <th scope="row"><b>{{doc.topic}}</b>
+       <a :href="doc.url" target="_blank" rel="noopener noreferrer" :title="doc.locator || doc.publisher">{{doc.publisher}} ↗</a>
+      </th>
+      <td><strong v-if="doc.historical" class="history-tag">历史或草案 · 不计入报价</strong>
+       <small v-if="doc.start||doc.end">{{doc.start&&doc.end?doc.start+' 至 '+doc.end:doc.start?'自 '+doc.start+' 起':'截至 '+doc.end}}</small>
+       {{doc.key_points||'暂无摘要，请查看原文。'}}
+      </td>
+      <td>{{checks[doc.source_id]||doc.action||'确认适用的商品、主体及申报日期。'}}</td>
+     </tr>
+    </tbody>
+   </table>
   </section>
   <VehicleBrief v-if="result.vehicle_brief" :brief="result.vehicle_brief" compact/>
   <TariffHistory v-if="result.tariff_history" :entry="result.tariff_history"/>
@@ -169,13 +175,16 @@ async function check(){
 .criteria,.check-plan,.reference{background:white;border:1px solid #dce6eb;border-radius:12px;padding:20px 22px;margin:16px 0}
 .screening dl.more-steps{margin:0}
 .screening .check-plan h3{margin-top:0}
-.source-row{display:grid;grid-template-columns:1fr 1fr;gap:14px;border-top:1px solid #e1e9ed;padding:11px 0;text-decoration:none}
-.source-row:hover b{text-decoration:underline}
-.source-row span{text-align:right}
+.policy-points{width:100%;table-layout:fixed;border-collapse:collapse;font-size:14px;text-align:left}
+.policy-points th,.policy-points td{padding:13px 15px;border:1px solid #dce6eb;vertical-align:top;text-align:left}
+.policy-points thead th{background:#eef6fa;color:#22475b}
+.policy-points th:first-child{width:23%}
+.policy-points th:last-child{width:31%}
+.policy-points a,.policy-points small,.history-tag{display:block;font-weight:400}
+.policy-points a{margin-top:5px}
+.history-tag{color:#90520d;font-size:13px}
 .screening .reference .scope{margin:4px 0 12px}
 .screening .reference button{display:block;color:#076984;background:#eef7fa;cursor:pointer;font:inherit;font-weight:600;border:1px solid #c5dfe9;border-radius:7px;padding:7px 13px;margin:0 0 14px}
-.reference article{margin-top:12px}
-.screening .reference article p{margin:6px 0}
 .screening .criteria h2{font-size:18px;margin:0 0 5px}
 .screening{color:#17384b;font-size:14px;line-height:1.65;overflow-wrap:anywhere}
 .screening h2,.screening p,.screening dd{margin:0}

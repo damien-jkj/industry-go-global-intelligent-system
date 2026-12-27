@@ -405,6 +405,8 @@ def test_optional_directory_is_separate_from_reviewed_evidence():
     assert not res.pop('has_historical_schedule')
     links = res.pop('directory')
     assert links and all(d['url'] and d['publisher'] and 'summary' not in d for d in links)
+    assert any('UN R100' in (d['key_points'] or '') for d in links)
+    assert any('40%' in (d['key_points'] or '') for d in links)
     assert not ids(res).intersection(d['source_id'] for d in links)
     assert res == c.post(ENDPOINT, json=args).json()
     args['review_mode'] = 'strict'

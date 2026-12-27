@@ -45,7 +45,7 @@ def source(source_id: str):
 def screen(request: ScreeningRequest,user=Depends(current_user),directory:bool=False):
     rows = records()
     result = screen_product(request, rows)
-    # Optional discovery links are never part of the evidence or saved report.
+    # Optional reading notes are never part of the evidence or saved report.
     if directory and result['review_mode']=='standard' and result['scope']=='product_triage':
         lookup = screen_product(request.model_copy(update={'review_mode':'explore'}), rows)
         result['has_historical_schedule'] = bool(lookup.get('tariff_history'))
@@ -53,8 +53,12 @@ def screen(request: ScreeningRequest,user=Depends(current_user),directory:bool=F
         by_id = {r['id']:r for r in lookup['evidence']}
         result['directory'] = [
             dict(topic=item['topic'],publisher=by_id[item['source_id']]['publisher'],
-                 url=item['url'],source_id=item['source_id'],historical=bool(item.get('historical')))
-            for item in lookup['matched'] if item['source_id'] not in shown and not item['reviewed']
+                 url=item['url'],source_id=item['source_id'],historical=bool(item.get('historical')),
+                 key_points=(item.get('note') or {}).get('text') or by_id[item['source_id']].get('summary'),
+                 action=(item.get('note') or {}).get('action') or by_id[item['source_id']].get('impact'),
+                 locator=(item.get('note') or {}).get('locator') or by_id[item['source_id']].get('location'),
+                 start=item['start'], end=item['end'], version=item['version'])
+            for item in lookup['matched'] if item['source_id'] not in shown and by_id[item['source_id']]['reviewStatus']=='待人工复核'
         ]
     return result
 
