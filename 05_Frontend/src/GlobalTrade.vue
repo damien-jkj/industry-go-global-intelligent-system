@@ -70,6 +70,8 @@ function csv(){
  </div>
  <div v-if="scope.length" class="tools" style="margin:16px 0">
   <button v-if="year>=2020" @click="w.assess({year,region:region||'全球',minimum:floor,growing:['up','down'].includes(direction),rising:['up','counter'].includes(direction),declining:direction==='counter',falling:direction==='down'})">按年度、地区、规模与变化评估 →</button>
+  <button v-if="w.supportsCountry(current.code)" @click="w.openCountry(current.code,year)">查看{{current.name}}国别分析 →</button>
+  <small v-else>该市场仅提供贸易数据</small>
   <button @click="w.ask(current.name+year+' 年纯电乘用车进口额及中国来源占比如何？',null,'trade')">查询{{current.name}}进口数据</button>
   <button @click="w.ask('请分析'+current.name+'的纯电乘用车市场，重点关注进口趋势与风险')">让 AI 分析{{current.name}}</button>
  </div>

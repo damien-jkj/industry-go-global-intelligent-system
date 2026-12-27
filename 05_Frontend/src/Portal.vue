@@ -3,19 +3,21 @@ import {setupWorkspace} from './workspace'
 import OpportunityStudy from './OpportunityStudy.vue'
 import {ref,computed,onMounted,onUnmounted} from 'vue'
 import EvidenceQA from './EvidenceQA.vue'
-import {House, Workflow, ChartNoAxesCombined, MessagesSquare, FileText, Globe, ClipboardCheck, Database, Users, LogOut} from 'lucide-vue-next'
+import {House, ShieldCheck, Workflow, ChartNoAxesCombined, MessagesSquare, FileText, Globe, ClipboardCheck, Database, Users, LogOut} from 'lucide-vue-next'
 import SourceReview from './SourceReview.vue'
 import UpdateCenter from './UpdateCenter.vue'
 import {api,backendMode,setToken,hasSession,endSession} from './api'
 import DataCenter from './DataCenter.vue'
 import AgentHub from './AgentHub.vue'
+import CountryStudy from './CountryStudy.vue'
+import EvaluationCenter from './EvaluationCenter.vue'
 import DecisionLab from './DecisionLab.vue'
 import ReportWorkspace from './ReportWorkspace.vue'
 
 const user=ref(null),account=ref(''),password=ref(''),error=ref(''),tab=ref('业务工作台'),show=ref(false)
 const accounts=[{account:'enterprise',password:'Demo123!',role:'企业用户',name:'企业探索空间'},{account:'analyst',password:'Demo123!',role:'研究分析员',name:'产业研究空间'},{account:'admin',password:'Demo123!',role:'管理员',name:'平台管理空间'}]
 const navigation=computed(()=>[
-  ['工作空间',[['业务工作台','首页',House],['决策实验室','全球市场洞察',Globe],['评估','市场机会评估',ChartNoAxesCombined],['AI 智能问答','AI 研究助手',MessagesSquare],['出海分析报告','我的研究报告',FileText]]],
+  ['工作空间',[['业务工作台','首页',House],['决策实验室','全球市场洞察',Globe],['评估','市场机会评估',ChartNoAxesCombined],['商品准入','商品准入',ShieldCheck],['AI 智能问答','AI 研究助手',MessagesSquare],['出海分析报告','我的研究报告',FileText]]],
   ['资料管理',[...(user.value?.role==='企业用户'?[]:[['资料审核','数据质量与审核',ClipboardCheck]]),
     ...(user.value?.role==='管理员'?[['协作','智能体协作',Workflow],['质量','数据中心',ChartNoAxesCombined],['资料更新中心','数据采集任务',Database],['账号与角色','账号与角色',Users]]:[])]],
 ].filter(([,items])=>items.length))
@@ -24,7 +26,13 @@ function navigate(value){
   window.scrollTo(0,0)
 }
 const w=setupWorkspace(user,tab,navigate)
-const reportContext=ref({})
+const reportContext=ref({}),reviewPage=ref('资料复核')
+const reviewer=computed(()=>['管理员','研究分析员'].includes(user.value?.role))
+function openReport(context){
+  reportContext.value=context
+  w.reportType='entry'
+  navigate('出海分析报告')
+}
 const restoring=ref(hasSession()),restoreFailed=ref(false),signingIn=ref(false)
 async function restore(){
   restoring.value=true
@@ -38,6 +46,7 @@ async function restore(){
 }
 function resetWorkspace(){
   user.value=null
+  reviewPage.value='资料复核'
   reportContext.value={}
   account.value=password.value=error.value=''
   tab.value='业务工作台'
@@ -89,7 +98,7 @@ function logout(){
     <nav aria-label="工作空间导航">
       <section v-for="[group,items] in navigation" :key="group">
         <h2>{{group}}</h2>
-        <button v-for="[id,name,icon] in items" :key="id" :aria-current="tab===id?'page':undefined" @click="navigate(id)">
+        <button v-for="[id,name,icon] in items" :key="id" :aria-current="(tab==='国别分析'?'决策实验室':tab)===id?'page':undefined" @click="navigate(id)">
           <component :is="icon" :size="19" aria-hidden="true"/>{{name}}
         </button>
       </section>
@@ -124,9 +133,24 @@ function logout(){
     <p v-if="tab==='AI 智能问答'&&!backendMode">请连接后端服务后使用。</p>
     <KeepAlive><DecisionLab v-if="tab==='决策实验室'"/></KeepAlive>
     <KeepAlive><OpportunityStudy v-if="tab==='评估'" :admin="user.role==='管理员'"/></KeepAlive>
+    <KeepAlive>
+      <CountryStudy v-if="tab==='国别分析'||tab==='商品准入'" :context="w.countryRequest" :entry="tab==='商品准入'"
+        :reviewer="reviewer" @report="openReport" @navigate="navigate"/>
+    </KeepAlive>
     <AgentHub v-if="tab==='协作'&&user.role==='管理员'"/>
-    <UpdateCenter v-if="tab==='资料更新中心'"/><SourceReview v-if="tab==='资料审核'"/>
-    <ReportWorkspace v-if="tab==='出海分析报告'"/>
+    <UpdateCenter v-if="tab==='资料更新中心'&&user.role==='管理员'"/>
+    <section v-if="tab==='资料审核'&&reviewer">
+      <div class="review-pages" role="group" aria-label="数据质量与审核">
+        <button v-for="item in (user.role==='管理员'?['资料复核','指标维护','论文审核评测']:['资料复核','指标维护'])"
+          :key="item" :aria-pressed="reviewPage===item" @click="reviewPage=item">{{item}}</button>
+      </div>
+      <KeepAlive>
+        <SourceReview v-if="reviewPage==='资料复核'"/>
+        <CountryStudy v-else-if="reviewPage==='指标维护'" maintenance reviewer :admin="user.role==='管理员'"/>
+        <EvaluationCenter v-else-if="user.role==='管理员'&&backendMode"/>
+      </KeepAlive>
+    </section>
+    <ReportWorkspace :context="reportContext" v-if="tab==='出海分析报告'"/>
     <KeepAlive><DataCenter v-if="tab==='质量'&&user.role==='管理员'"/></KeepAlive>
     <main v-if="tab==='账号与角色'" class="extension"><h1>账号与角色</h1><p class="intro">演示权限矩阵；真实账号增删和授权需接入服务端。</p><el-table :data="accounts.map(a=>({account:a.account,role:a.role,permission:a.role==='企业用户'?'市场浏览、评估、问答、报告':a.role==='研究分析员'?'企业功能、资料审核':'全部演示入口、角色概览'}))"><el-table-column prop="account" label="账号"/><el-table-column prop="role" label="角色"/><el-table-column prop="permission" label="可见功能"/></el-table><p class="notice">前端隐藏入口不构成安全权限控制。服务端须逐个接口校验身份和角色。</p></main></div></div>
 </template>
@@ -139,6 +163,9 @@ function logout(){
 .session-status{min-height:100dvh;display:grid;place-content:center;text-align:center;color:#425b69}
 .session-status button{padding:10px 16px;margin:4px;background:#e4f1f7;color:#126380;border-radius:8px}
 
+.review-pages{display:flex;gap:8px;padding:22px 3% 0}
+.review-pages button{padding:9px 16px;border:1px solid #dce7ed;border-radius:8px;background:white;color:#425b69;cursor:pointer}
+.review-pages button[aria-pressed=true]{background:#e4f2f7;color:#076686;font-weight:600}
 .voyage-layout{min-height:100dvh;display:grid;grid-template-columns:230px minmax(0,1fr);background:#fafbfc;color:#172e3b}
 .voyage-sidebar{position:sticky;top:0;height:100dvh;box-sizing:border-box;display:flex;flex-direction:column;padding:25px 15px 18px;background:#fff;border-right:1px solid #e1e9ed;overflow:auto}
 .voyage-sidebar .voyage-brand{appearance:none;display:inline-flex;align-items:center;gap:7px;align-self:flex-start;margin:0 0 26px 5px;padding:5px 8px;background:transparent;border:0;border-radius:8px;color:#172e3b;font-size:30px;font-weight:800;line-height:1.15;letter-spacing:-.06em}

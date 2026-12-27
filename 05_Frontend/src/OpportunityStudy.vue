@@ -110,7 +110,9 @@ onActivated(()=>{
  <h2 v-if="report.items.length" class="rank-heading">市场排名</h2>
  <div v-if="report.items.length" class="scroll">
  <table><thead><tr><th>市场</th><th>指标提示</th><th>相对得分</th><th>数据质量</th><th>偏好名次范围</th><th>进口额</th><th>三年复合增速</th><th>中国占比</th><th>同比变化</th><th>来源 HHI</th></tr></thead>
- <tbody><tr v-for="r in report.items" :key="r.code"><td>{{r.rank}}　<button @click="w.inspect(r.code,report.plan.year)">{{r.name}} ↗</button></td><td>{{[r.pareto&&'前沿',r.small_base&&'小基数',r.sensitive&&'偏好敏感'].filter(Boolean).join(' · ')||'—'}}</td><td><b>{{r.score}}</b></td><td>{{r.reliability?.score??"—"}}</td><td>{{r.best}} – {{r.worst}}</td><td>{{money(r.total)}}</td><td>{{percent(100*r.cagr)}}</td><td>{{percent(100*r.share)}}</td><td>{{(100*r.change).toFixed(2)}} 个百分点</td><td>{{r.hhi??'—'}}</td></tr></tbody></table></div>
+ <tbody><tr v-for="r in report.items" :key="r.code"><td>{{r.rank}}　<button @click="w.inspect(r.code,report.plan.year)">{{r.name}} ↗</button>
+ <button v-if="w.supportsCountry(r.code)" @click="w.openCountry(r.code,report.plan.year)">国别分析 →</button>
+ <small v-else>仅贸易数据</small></td><td>{{[r.pareto&&'前沿',r.small_base&&'小基数',r.sensitive&&'偏好敏感'].filter(Boolean).join(' · ')||'—'}}</td><td><b>{{r.score}}</b></td><td>{{r.reliability?.score??"—"}}</td><td>{{r.best}} – {{r.worst}}</td><td>{{money(r.total)}}</td><td>{{percent(100*r.cagr)}}</td><td>{{percent(100*r.share)}}</td><td>{{(100*r.change).toFixed(2)}} 个百分点</td><td>{{r.hhi??'—'}}</td></tr></tbody></table></div>
  <p v-else>可比样本不足或指标没有差异，请放宽筛选。来源分布仅覆盖部分 2025 年市场。</p>
  <p>数据质量满分 100，衡量资料覆盖与一致性，不参与排名。点击市场查看分项。</p>
  <details class="history-check">

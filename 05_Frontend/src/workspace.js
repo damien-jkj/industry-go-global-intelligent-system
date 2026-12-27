@@ -1,9 +1,17 @@
+import catalog from './globalMarkets.json'
 import {ref,watch,reactive,provide} from 'vue'
 import {api,backendMode} from './api'
 import {money} from './trade'
 
 export function setupWorkspace(user,tab,navigate){
  const repairPlan=ref(null),data=ref(null),library=ref([]),note=ref(null),problem=ref(''),question=ref(''),request=ref(null),filter=ref(null),focus=ref(null)
+ const countryRequest=ref(null),reportType=ref('trade')
+ function supportsCountry(code){return Object.hasOwn(catalog,code)}
+ function openCountry(code,year){
+  if(!supportsCountry(code))return
+  countryRequest.value={country:catalog[code].name,year,code,from:tab.value}
+  navigate('国别分析')
+ }
  let epoch=0
  async function refresh(){
   const id=++epoch
@@ -15,6 +23,7 @@ export function setupWorkspace(user,tab,navigate){
   }))
  }
  watch(user,u=>{
+  countryRequest.value=null;reportType.value='trade'
   epoch++
   repairPlan.value=null;data.value=null;library.value=[];note.value=null;question.value='';request.value=null;filter.value=null;focus.value=null
   if(u)refresh()
@@ -26,6 +35,7 @@ export function setupWorkspace(user,tab,navigate){
  function assess(plan){filter.value={...plan};navigate('评估')}
  function inspect(code,year){focus.value={code,year};navigate('决策实验室')}
  function draft(study,text='',title=''){
+  reportType.value='trade'
   const parts=[],bars={}
   if(study){
    const p=study.plan
@@ -49,10 +59,10 @@ export function setupWorkspace(user,tab,navigate){
  }
  async function open(id){
   const owner=user.value
-  try{const r=await api.get('/decision/notebooks/'+id);if(owner===user.value){note.value=r.data;navigate('出海分析报告')}}
+  try{const r=await api.get('/decision/notebooks/'+id);if(owner===user.value){reportType.value='trade';note.value={...r.data,id};navigate('出海分析报告')}}
   catch{problem.value='报告读取失败，请检查当前登录状态。'}
  }
- const w=reactive({repairPlan,data,library,note,question,problem,request,filter,focus,refresh,ask,assess,inspect,draft,open,navigate})
+ const w=reactive({countryRequest,reportType,supportsCountry,openCountry,repairPlan,data,library,note,question,problem,request,filter,focus,refresh,ask,assess,inspect,draft,open,navigate})
  provide('workspace',w)
  return w
 }

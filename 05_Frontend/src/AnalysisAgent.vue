@@ -129,9 +129,9 @@ async function analyze(){
 <p v-if="dual">每张表每 6 国一批，每个有数据的批次向两家模型各发送一次所选国家的公开统计行及年度值，含已有年份，按量计费。任一方存疑或异常则暂缓该国该指标写入。双审通过后仍需人工复核。</p>
 <p v-else>本地校验包含 UN Comtrade 2017–2025 年纯电乘用车进口额快照。双模型模式跳过快照和本地文件。</p>
 <label v-if="!dual"><input type="checkbox" v-model="iea" :disabled="running"> 同步 IEA 公共充电点快照（2010–2025 年，覆盖 42 个市场）</label>
-<p>按 {{data.year}} 年缺口补采，只请求有缺项的市场与指标。马来西亚以外的注册量暂无对应来源。仅查看人工复核资料时，请先切换到包含待复核资料再补采。</p>
+<p>按 {{data.year}} 年缺口补采，只请求有缺项的市场与指标。马来西亚以外的注册量暂无对应来源。严格模式下请先切换至标准或探索模式并重新扫描。</p>
 <button :disabled="running||changed||!scan.include_pending||!gaps.length||!data.gapSync" @click="collect(true)">补采 {{gaps.reduce((n,g)=>n+g.countries.length,0)}} 个年度缺项</button>
-<button :disabled="running||changed" @click="collect(false)">{{running?'采集中…':'检查并同步 '+tools.length+' 张表'}}</button>
+<button :disabled="running||changed" @click="collect(false)">{{running?'采集中…':'同步年度统计 · '+tools.length+' 张表'}}</button>
 <button v-if="running" :disabled="stop" @click="stop=true">完成当前表后停止</button>
 <p v-for="r in logs" :key="r.label">{{r.label}} · {{r.text}}<span v-for="c in r.conflicts" :key="c"><br>{{c}}</span></p>
 <button v-if="dirty&&!running" @click="$emit('reload')">重新扫描，查看新增数据</button>
