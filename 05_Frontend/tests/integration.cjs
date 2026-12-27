@@ -52,6 +52,8 @@ async function verify(browser){
  await page.getByText('导出 Word',{exact:true}).click()
  assert.equal(await (await download).failure(),null)
  await page.getByLabel('报告类型').selectOption('entry')
+ await page.locator('.reports form').waitFor()
+ assert.equal(await page.getByLabel('报告类型').inputValue(),'entry')
  const history=page.getByLabel('查看历史版本')
  const value=await history.locator('option[value^="trade:"]').first().getAttribute('value')
  await history.selectOption(value)
