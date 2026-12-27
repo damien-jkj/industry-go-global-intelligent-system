@@ -5,6 +5,7 @@ from datetime import date
 from .admission import admit, mode_for
 from .decision_service import valid_metric, comparable_gaps, metric_role
 from .markets import ISO
+from .qa_retrieval import expanded, topics_for, research, retail, price_request
 from .qa_service import GROUPS, conversation_context, prepare_question, retrieve
 
 from .market_measures import SALES, SHARE, STOCK, POINTS, IMPORTS, UNITS, YEAR, series, display
@@ -30,7 +31,7 @@ def markets(q):
     text=q.replace('印尼','印度尼西亚')
     result=[]
     for country in REGIONS:
-        if country in text and (country!='中国' or not re.search('从中国|中国出口|中国企业|中国生产|中国制造|中国的|中国向|中国车企|中国电动|中国纯电|中国新能源汽车',q)):
+        if country in text and (country!='中国' or not re.search('中国[—与-]?东盟|从中国|中国出口|中国企业|中国生产|中国制造|中国的|中国向|中国车企|中国电动|中国纯电|中国新能源汽车',q)):
             result.append(country)
             text=text.replace(country,'')
     return sorted(result,key=lambda name:q.find('印尼' if name=='印度尼西亚' and '印尼' in q else name))
@@ -47,13 +48,13 @@ def context(body):
     # Explicit time expressions in this turn take precedence over previous years.
     relative=bool(re.search('去年|前一年|上年',q))
     if past and follow:
-        topic=bool(intents(q) or re.search(GAP+'|'+POLICY,q,re.I))
+        topic=bool(intents(expanded(q)) or price_request(q) or topics_for(q) or re.search(GAP+'|'+POLICY,q,re.I))
         year=bool(re.search(YEAR+'|今年|明年|最新|近两年|近2年',q))
         for old in reversed(past):
             if not names and markets(old):
                 names=markets(old)
                 used=True
-            if not topic and (intents(old) or re.search(GAP+'|'+POLICY+'|组装|出海|渠道|售后',old,re.I)):
+            if not topic and (intents(expanded(old)) or topics_for(old) or price_request(old) or re.search(GAP+'|'+POLICY+'|组装|出海|渠道|售后',old,re.I)):
                 q=re.sub(YEAR,'',old)+' '+q
                 used=topic=True
             if not year and (dates:=re.findall(YEAR,old)):
@@ -131,11 +132,25 @@ def policy_matches(q,records):
     return (selected+[r for r in ranked if r not in selected])[:3]
 
 
+def documents(q,records,country,mode):
+    matches,trace=research(q,records,country,mode)
+    blocked=any(t['stage']=='商品范围不符' for t in trace)
+    if not trace or (not blocked and re.search('组装|EV3|激励',q,re.I)):
+        extras=policy_matches(q,records)
+        matches=list({r['id']:r for r in matches+extras}.values())[:max(3,len(matches))]
+    return matches,trace
+
+
 def quick_answer(body,rows):
     mode=mode_for(body)
     rows=admit(rows,mode)
     q,names,used=context(body)
+    raw=q
+    q=expanded(q)
     prep=prepare_question(q,GROUPS)
+    steps=[]
+    prep['retrieval_steps']=steps
+    prep['expanded_terms']=q[len(raw):].strip().split()
     prep['used_history']=used
     years=sorted({int(y) for y in re.findall(YEAR,q)})
     entry=bool(re.search('出海|值得进入|进入市场|更适合|优先进入|优先考虑|哪个市场|投资机会|市场机会|如何布局|选哪个|哪国好',q))
@@ -153,16 +168,32 @@ def quick_answer(body,rows):
     if re.search('纯电|BEV|插混|PHEV',q,re.I) and any(n in requested for n in [SALES,SHARE,STOCK]):
         scope_note='未单独筛出指定动力类型。下列乘用车统计合并纯电和插混，仅供市场规模参考。'
     if needs_gap:scope_note='供需差额要用同口径的需求量减去可用供给量。下列销量仅供参考。'
-    if re.search(r'哪.*车型|品牌|卖得最好|排行榜|省份|曼谷|雅加达|季度|月度|\d+月|充电站数量|多少.*充电站|充电站有多少|比亚迪|特斯拉|车型排名|出口额|电池销量|商用车|摩托车',q):
+    if re.search(r'哪.*车型|品牌|卖得最好|排行榜|省份|曼谷|雅加达|季度|月度|\d+月|比亚迪|特斯拉|车型排名|出口额|电池销量|商用车|摩托车',q):
         requested=[]
+    if re.search('充电站数量|多少.*充电站|充电站有多少|多少座站',q) and '接口' not in q:
+        requested=[name for name in requested if name!=POINTS]
     answers=[];notes=[];evidence={};comparison=defaultdict(list)
     matched_policy=False
+    partial=False
     if len(names)>2 or len(years)>4:
         notes.append('请每次选择一到两个市场，最多指定四个年份。')
         names=[]
     for country in names:
         records=[r for r in rows if r['country']==country and r['industry']==body.industry
                  and (not r.get('applicableCountries') or country in r['applicableCountries'])]
+        offers,missing_models=retail(q,country,mode)
+        if price_request(q):
+            if not offers or missing_models:
+                steps.append(dict(country=country,topic='车型零售价',stage='未匹配',source_id=None))
+                missing='、'.join(missing_models) or '对应车型'
+                notes.append(f'{country}未找到{missing}可引用的零售价格。')
+            if offers:
+                notes.append('零售观察价有采集日期和配置差异，不能代替实际成交价、进口计税价格或经销商采购价。')
+            for page in offers:
+                evidence[page['id']]=page
+                answers.append(dict(text=page['title']+'\n'+page['summary'],source_ids=[page['id']],
+                                    retail=True))
+                steps.append(dict(country=country,topic='车型零售价',stage='品牌价格资料',source_id=page['id']))
         metrics=measurements(records)
         evidence.update({r['id']:r for r in records})
         if needs_gap:
@@ -174,24 +205,38 @@ def quick_answer(body,rows):
                 answers.append(dict(text=f"{country} {g['period']} {g['product']}（{g['geography']}，{g['coverage']}）需求 {g['demand']:,} − 可用供给 {g['supply']:,} = {g['difference']:,} {g['unit']}。",source_ids=g['source_ids']))
         for name in requested:
             item,values,note=annual_answer(country,metrics,name,years,trend)
+            steps.append(dict(country=country,topic=name,stage='年度统计' if item else '未匹配',
+                              source_id=item['source_ids'][0] if item else None))
             if note:notes.append(note)
             if item:
                 answers.append(item)
                 comparison[name].append((country,values,item['source_ids']))
-        if policy or not requested or re.search('组装|经销|渠道|售后|消费者|站点',q):
-            matches=policy_matches(q,records)
+        if policy or topics_for(q) or not requested or re.search('消费者|站点',q):
+            matches,trace=documents(q,records,country,mode)
+            steps.extend(trace)
+            missing=[s['topic'] for s in trace if not s['source_id']]
+            if missing:
+                partial=partial or any(t['stage']=='未匹配' for t in trace)
+                notes.append(f"{country}在当前范围内未匹配到{'、'.join(missing)}的直接依据。")
+            evidence.update({r['id']:r for r in matches})
             if not matches and not policy and not requested and re.search('调查|研究|偏好',q):
                 matches=retrieve(q,country,body.industry,records)[0][:2]
             if matches:matched_policy=True
             for r in matches:
                 summary=r.get('summary','')
                 if not summary:continue
-                answers.append(dict(text=f"{country} · {r['title']}\n{summary}",source_ids=[r['id']]))
+                linked=[s for s in trace if s['source_id']==r['id']]
+                title=r['title'] if r['title'].startswith(country) else country+' · '+r['title']
+                if r.get('period') and r['kind']=='市场数据':title+=' · '+str(r['period'])
+                answers.append(dict(text=title+'\n'+summary,source_ids=[r['id']],
+                                    topic='、'.join(s['topic'] for s in linked),
+                                    via=next((s['via'] for s in linked if s.get('via')),None)))
             if policy or '组装' in q:
-                if not matches:notes.append(f'{country}当前范围内无匹配的政策依据。请核对产品、计划进口月份和贸易方式。')
+                if not matches:
+                    if not missing:notes.append(f'{country}当前范围内无匹配的政策依据。请核对产品、计划进口月份和贸易方式。')
                 else:
                     notes.append('以上为资料摘要。报价前请核对生效期、商品归类、原产资格及具体适用条件。')
-                    if '关税' in q:scope_note='现有条目可用于核查优惠条件，不能据此确定本次进口的适用关税率。'
+                    if re.search('关税|免税|零税|原产|E证|Form E',q,re.I):scope_note='现有条目可用于核查优惠条件，不能据此确定本次进口的适用关税率。'
     for name,items in comparison.items():
         if len(items)!=2:continue
         (a,x,s),(b,y,t)=items
@@ -212,30 +257,43 @@ def quick_answer(body,rows):
                 answers.insert(1,dict(text=f'{year} 年销量同比增速，{first}（{high:+.1%}）高于{second}（{low:+.1%}）。增速受上年基数影响。',source_ids=s+t))
     if entry and SALES in comparison:
         notes.append('初筛时，销量反映成交规模，新车占比反映电动化程度。下一步应在相同价格带对比目标车型的落地成本、当地竞品价格与售后覆盖，再决定进入顺序。')
-    if re.search('车型|品牌|比亚迪|特斯拉',q) and not answers:
+    if not price_request(q) and re.search('车型|品牌|比亚迪|特斯拉',q) and not answers:
         notes.append('当前未收录可比较的分品牌、分车型销售排名。请区分经销商交付量与新车注册量，不能用全国销量代替。')
+    if re.search('上牌|进口资质|进口商|提交|补交|迟交|申报|Form E|E证',q,re.I) and answers:
+        notes.append('办理前核对进口方式、车辆用途及申报当日要求。关联资料只说明需要继续核对的环节。')
     if mode=='strict' and not answers:notes.insert(0,'没有可用的人工复核依据。本次未使用其他范围的资料。')
     if not answers and not notes:notes.append('没有找到能直接回答这个问题的资料。可按国家和年份查询电动乘用车销量、新车占比、公共充电接口或进口额。')
     if answers and any(n in comparison for n in (SALES,SHARE,STOCK)):
         notes.append('电动乘用车统计包含纯电和插混。不能直接用作纯电单一车型的销量。')
+    if re.search('充电.*够|充电.*方便',q):
+        notes.append('评估充电是否方便，还需要城市分布、快慢充类型、使用率与排队时间。全国总量不能说明到店或通勤路线上的可用性。')
     if POINTS in comparison:notes.append('公共充电接口数不等于站点数，也不能反映各地区覆盖率。')
     if IMPORTS in comparison:notes.append('进口额按全球伙伴合计，不代表从中国进口的金额或车辆数量。')
+    if any(s['stage']=='协定资料补查' for s in steps):
+        notes.append('协定资料按所列版本展示。请按商品范围和申报日复核，不能用历史条文确认本单资格。')
+    prep['topics']=list(dict.fromkeys(prep['topics']+[s['topic'] for s in steps]))
     ids=list(dict.fromkeys(i for item in answers for i in item['source_ids']))
     return dict(answer='\n'.join(a['text'] for a in answers),status='answered' if ids else 'no_evidence',
         direct_answers=answers,analogies=[],gaps=list(dict.fromkeys(notes)),evidence=[evidence[i] for i in ids],
         unreviewed_source_ids=[i for i in ids if evidence[i].get('reviewStatus')!='已人工复核'],
         model_used=False,query_preprocessing=prep,markets=names,scope_note=scope_note if answers else '',
-        suggest_explore=mode=='standard' and (policy or '组装' in q) and not matched_policy)
+        suggest_explore=mode=='standard' and (partial or ((policy or '组装' in q) and not matched_policy)))
 
 
 def focus_evidence(body,rows,ranked):
     q,_,_=context(body)
+    q=expanded(q)
+    mode=mode_for(body)
     pool=[r for r in rows if r['country']==body.country and r['industry']==body.industry
           and (not r.get('applicableCountries') or body.country in r['applicableCountries'])]
-    priority=policy_matches(q,pool)
+    priority,trace=documents(q,pool,body.country,mode)
+    offers,_=retail(q,body.country,mode)
+    priority+=offers
+    priority=list({r['id']:r for r in priority}.values())
+    if price_request(q) and not trace and not intents(q):return offers[:5]
     legal=re.search(POLICY,q,re.I)
     if legal and not intents(q) and not re.search('市场规模|趋势|消费者|充电',q):
-        return priority or [r for r in ranked if r.get('kind') in ('政策公告','业务指引')]
+        return priority[:5] if trace else (priority or [r for r in ranked if r.get('kind') in ('政策公告','业务指引')])[:5]
     requested=intents(q)
     if not requested and not legal and re.search('出海|值得进入|更适合|市场机会|布局|趋势|供需',q):
         requested=[SALES,SHARE]
@@ -247,7 +305,11 @@ def focus_evidence(body,rows,ranked):
                 sid=next(iter(data[year].values()))
                 priority.append(next(r for r in pool if r['id']==sid))
                 break
+    if trace and not requested:return priority[:5]
     if requested:
+        # Reserve room for numeric evidence before optional linked documents.
+        follow_ids={s['source_id'] for s in trace if s.get('via')}
+        priority.sort(key=lambda r:r['id'] in follow_ids)
         # Never pad a focused numeric request with unrelated snapshots or old series.
         ranked=[r for r in ranked if not r.get('observations') and
                 re.search('消费者|渠道|售后|调查|政策|法规|组装|认证',q)]
@@ -259,6 +321,12 @@ def assist(body,rows):
     from .qa_service import answer_question
     quick=quick_answer(body,rows)
     if body.strategy=='lookup':return quick
+    if not quick['evidence'] and quick['query_preprocessing']['retrieval_steps']:
+        quick['notice']='没有匹配的直接依据，未调用模型。'
+        return quick
+    if len(quick['evidence'])>5:
+        quick['notice']='本题匹配超过 5 份资料。已保留完整直查结果，请按主题拆分问题后再进行模型研判。'
+        return quick
     if quick['markets']!=[body.country]:
         quick['notice']='已按问题中的市场直查。模型研判一次聚焦一个市场，请先在上方选择对应国家。'
         return quick
@@ -268,6 +336,7 @@ def assist(body,rows):
             quick['model_attempted']=True
             quick['notice']='模型未提供可引用的直接回答，保留资料直查结果。'
             return quick
+        result['query_preprocessing']=quick['query_preprocessing']
         return result
     except HTTPException as exc:
         code=exc.detail.get('code') if isinstance(exc.detail,dict) else None

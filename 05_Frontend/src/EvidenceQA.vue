@@ -1,4 +1,5 @@
 <script setup>
+import LookupRetail from './LookupRetail.vue'
 import EvidenceMode from './EvidenceMode.vue'
 import {reviewLabel} from './reviewLabels'
 import {computed,nextTick,onBeforeUnmount,onMounted,ref,shallowRef} from 'vue'
@@ -17,8 +18,8 @@ const current=computed(()=>chats.value.find(c=>c.id===activeId.value)),busy=comp
 const examples=computed(()=>[
  '近两年市场规模和销量趋势如何？',
  '泰国和印尼的电动乘用车销量相差多少？',
- '公共充电接口有多少？',
- current.value.reviewMode==='explore'?'整车进口有哪些税费和登记要求？':'供需缺口有多大？'
+ current.value.country==='泰国'?'MG4 和 AION UT 分别卖多少钱？':current.value.country==='印度尼西亚'?'比亚迪海豚各版本的售价是多少？':'公共充电接口有多少？',
+ current.value.reviewMode==='explore'?'整车如何上牌？需要哪些检测？':'供需缺口有多大？'
 ])
 const canAnalyze=computed(()=>status.value?.qa_available)
 function explore(turn){
@@ -51,7 +52,8 @@ function tableItems(result){
  return items.length>1?items:[]
 }
 function paragraphs(result){
- return tableItems(result).length?result.direct_answers.filter(i=>!i.measurement):result.direct_answers
+ const table=tableItems(result).length
+ return result.direct_answers.filter(i=>!i.retail && !(table && i.measurement))
 }
 function answerText(result){return [result.notice,result.scope_note,result.assessment?.conclusion,result.assessment?.rationale,...(result.assessment?.limitations||[]),...(result.recommendations||[]).map(i=>i.text+'：'+i.rationale),result.general_advice,...(result.direct_answers||[]).map(i=>i.text),...(result.analogies||[]).map(i=>i.text),...(result.gaps||[])].filter(Boolean).join('\n\n')}
 function historyBefore(chat,index){return chat.turns.slice(0,index).filter(t=>t.state==='done').slice(-3).flatMap(t=>[{role:'user',content:t.question.slice(0,2000)},{role:'assistant',content:answerText(t.result).slice(0,2000)||'本轮没有足够依据形成结论。'}])}
@@ -114,16 +116,29 @@ onMounted(check);onBeforeUnmount(stop)
          <td><div v-for="v in item.measurement.values" :key="v.year"><small>{{v.year}} 年</small> <strong>{{v.amount}}</strong></div></td>
          <td v-if="tableItems(turn.result).some(i=>i.measurement.change)">{{item.measurement.change||'—'}}</td>
         </tr></tbody></table>
-       </div><div v-for="(item,n) in paragraphs(turn.result)" :key="n" class="answer-paragraph"><p>{{item.text}}</p><div class="citation-row"><a v-for="id in item.source_ids" :key="id" :href="safeUrl(source(turn,id)?.url)" target="_blank" rel="noopener noreferrer" :title="`${source(turn,id)?.title||id} · ${source(turn,id)?.reviewStatus||''}`"><BookOpen :size="12"/>{{source(turn,id)?.title||id}}<span>↗</span></a></div></div></component>
+       </div>
+       <LookupRetail v-for="entry in turn.result.direct_answers.filter(i=>i.retail)" :key="entry.source_ids[0]" :page="source(turn,entry.source_ids[0])"/>
+       <div v-for="(item,n) in paragraphs(turn.result)" :key="n" class="answer-paragraph">
+        <div v-if="item.topic" class="retrieved-topic"><strong>{{item.topic}}</strong><small v-if="item.via">根据「{{item.via}}」资料补查</small></div>
+        <p>{{item.text}}</p><div class="citation-row"><a v-for="id in item.source_ids" :key="id" :href="safeUrl(source(turn,id)?.url)" target="_blank" rel="noopener noreferrer" :title="`${source(turn,id)?.title||id} · ${source(turn,id)?.reviewStatus||''}`"><BookOpen :size="12"/>{{source(turn,id)?.title||id}}<span>↗</span></a></div></div></component>
        <div v-if="turn.result.analogies?.length" class="chat-answer-section"><h2>跨国与综合研究参考</h2><small>同主题参考，不作为目标国法规或税率依据。</small><div v-for="(item,n) in turn.result.analogies" :key="n" class="answer-paragraph"><p>{{item.text}}</p><div class="citation-row"><a v-for="id in item.source_ids" :key="id" :href="safeUrl(source(turn,id)?.url)" target="_blank" rel="noopener noreferrer">{{source(turn,id)?.country}} · {{source(turn,id)?.title||id}} ↗</a></div></div></div>
        <div v-if="turn.result.gaps?.length" class="chat-answer-section chat-gaps"><h2>{{turn.result.model_used?'仍需核查':'口径与限制'}}</h2><ul><li v-for="(gap,n) in turn.result.gaps" :key="n">{{gap}}</li></ul></div>
        <p v-if="!turn.result.assessment&&!turn.result.recommendations?.length&&!turn.result.general_advice&&!turn.result.direct_answers?.length&&!turn.result.analogies?.length&&!turn.result.gaps?.length" class="chat-empty-answer">本轮尚无足够依据支持结论，可以补充产品、年份或缩小问题范围。</p>
-       <details v-if="turn.result.query_preprocessing" class="chat-detail chat-preprocessing"><summary><Search :size="14"/>问题解析 <span>本地规则预处理</span><ChevronDown :size="14"/></summary><p>识别主题：{{turn.result.query_preprocessing.topics.join('、')||'未识别明确主题'}}</p><p v-if="turn.result.query_preprocessing.keywords.length">检索关键词：{{turn.result.query_preprocessing.keywords.join('、')}}</p><p v-if="turn.result.query_preprocessing.years.length">提问年份：{{turn.result.query_preprocessing.years.join('、')}}（不代表资料数据期）</p><p v-if="turn.result.query_preprocessing.term_expansions.length">术语扩展：{{turn.result.query_preprocessing.term_expansions.map(t=>t.term+' → '+t.search_term).join('；')}}</p><small>{{turn.result.query_preprocessing.used_history?'本轮为短追问，检索参考了上一轮问题主题。':'按本轮问题识别检索主题。'}} 原始提问保留用于回答，预处理不额外调用模型。</small></details>
+       <details v-if="turn.result.query_preprocessing" class="chat-detail chat-preprocessing"><summary><Search :size="14"/>检索过程 <span>本地资料库</span><ChevronDown :size="14"/></summary>
+        <p v-if="turn.result.query_preprocessing.expanded_terms?.length">补充检索词　{{turn.result.query_preprocessing.expanded_terms.join('、')}}</p>
+        <ol v-if="turn.result.query_preprocessing.retrieval_steps?.length" class="retrieval-steps">
+         <li v-for="(step,n) in turn.result.query_preprocessing.retrieval_steps" :key="n">
+          <span>{{step.country}} · {{step.topic}}</span>
+          <small>{{step.via?step.via+' → ':''}}{{step.stage}}</small>
+         </li>
+        </ol>
+        <p v-else>识别主题：{{turn.result.query_preprocessing.topics.join('、')||'未识别明确主题'}}</p><p v-if="turn.result.query_preprocessing.keywords.length">检索关键词：{{turn.result.query_preprocessing.keywords.join('、')}}</p><p v-if="turn.result.query_preprocessing.years.length">提问年份：{{turn.result.query_preprocessing.years.join('、')}}（不代表资料数据期）</p><p v-if="turn.result.query_preprocessing.term_expansions.length">术语扩展：{{turn.result.query_preprocessing.term_expansions.map(t=>t.term+' → '+t.search_term).join('；')}}</p><small>{{turn.result.query_preprocessing.used_history?'本轮为短追问，检索参考了上一轮问题主题。':'按本轮问题识别检索主题。'}} 原始提问保留用于回答，预处理不额外调用模型。</small></details>
        <details v-if="turn.result.tips?.length" class="chat-detail chat-tips"><summary><Sparkles :size="14"/>温馨提示 <span>{{turn.result.tips.length}} 项</span><ChevronDown :size="14"/></summary><QAGuidance :tips="turn.result.tips" :sources="turn.result.evidence||[]" requested/></details>
-       <details v-if="turn.result.evidence?.length" class="chat-detail chat-sources"><summary><BookOpen :size="14"/>来源与资料版本 <span>{{turn.result.evidence.length}} 条</span><ChevronDown :size="14"/></summary><article v-for="r in turn.result.evidence" :key="r.id"><a :href="safeUrl(r.url)" target="_blank" rel="noopener noreferrer">{{r.title}} ↗</a><small>{{r.id}} · {{r.country}} · 版本 {{r.version||1}} · {{reviewLabel(r)}}</small><p>{{r.period}}</p><p>{{r.scope}}</p><p v-if="r.summary">{{r.summary}}</p><ResearchDetails :record="r"/></article></details>
+       <details v-if="turn.result.evidence?.length" class="chat-detail chat-sources"><summary><BookOpen :size="14"/>来源与资料版本 <span>{{turn.result.evidence.length}} 条</span><ChevronDown :size="14"/></summary><article v-for="r in turn.result.evidence" :key="r.id"><a :href="safeUrl(r.url)" target="_blank" rel="noopener noreferrer">{{r.title}} ↗</a><small>{{r.id}} · {{r.country}} · 版本 {{r.version||1}} · {{reviewLabel(r)}}</small><p>{{r.period}}</p><p>{{r.scope}}</p><p v-if="r.summary">{{r.summary}}</p><template v-for="ref in r.references||[]" :key="ref.url"><a v-if="ref.url!==r.url" :href="safeUrl(ref.url)" target="_blank" rel="noopener noreferrer">{{ref.title}} ↗</a></template><ResearchDetails :record="r"/></article></details>
        <div v-if="index===current.turns.length-1" class="lookup-actions">
         <button v-if="turn.result.suggest_explore" :disabled="busy" @click="explore(turn)">在探索模式重新提问 ↗</button>
-        <button v-if="canAnalyze && turn.strategy!=='assisted' && !turn.result.suggest_explore && turn.result.markets?.length===1" :disabled="busy" @click="analyze(turn)">用 DeepSeek 进一步研判 · {{turn.result.markets[0]}}</button>
+        <small v-if="canAnalyze && turn.result.markets?.length===1 && turn.result.evidence?.length>5">研判一次最多使用 5 份资料。可选一个主题继续提问。</small>
+        <button v-if="canAnalyze && turn.strategy!=='assisted' && turn.result.evidence?.length<=5 && (turn.result.evidence?.length || !turn.result.query_preprocessing?.retrieval_steps?.length) && turn.result.markets?.length===1" :disabled="busy" @click="analyze(turn)">用 DeepSeek 进一步研判 · {{turn.result.markets[0]}}</button>
         <button v-if="turn.result.direct_answers?.length && turn.result.markets?.length===1 && ['泰国','印度尼西亚'].includes(turn.result.markets[0])" :disabled="busy" @click="suggest(turn.result.markets[0]==='泰国'?'那印尼呢？':'那泰国呢？')">{{turn.result.markets[0]==='泰国'?'那印尼呢？':'那泰国呢？'}}</button>
        </div>
        <div class="chat-answer-footer"><button class="chat-action" @click="copy(turn)"><Check v-if="copied===turn.id" :size="14"/><Copy v-else :size="14"/>{{copied===turn.id?'已复制':'复制'}}</button><button v-if="index===current.turns.length-1" class="chat-action" :disabled="busy" @click="retry(turn)"><RefreshCw :size="14"/>重新生成</button><small>{{turn.result.model_used?'模型已生成 · 已核对引用编号':turn.result.model_attempted?'模型未返回可用结果':'资料直查 · 未调用模型'}}<template v-if="turn.result.model_usage?.total_tokens"> · {{turn.result.model_usage.total_tokens.toLocaleString()}} tokens</template></small></div><small v-if="turn.copyError" role="status">{{turn.copyError}}</small>
@@ -295,4 +310,8 @@ onMounted(check);onBeforeUnmount(stop)
 .lookup-table a{color:#106486;display:block}
 .lookup-table small{color:#5c7481;margin-right:6px}
 .lookup-table tbody tr:nth-child(even){background:#f9fbfc}
+.retrieved-topic{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:14px 0 6px;color:#1d5269;font-size:15px}
+.retrieved-topic small,.retrieval-steps small{font-size:12px;color:#526d7d}
+.retrieval-steps{padding:0;list-style:none;margin:10px 0}
+.retrieval-steps li{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid #e4edf1;font-size:13px}
 </style>
