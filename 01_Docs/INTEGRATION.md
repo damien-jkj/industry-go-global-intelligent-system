@@ -1,10 +1,63 @@
-# 远航系统整合说明
+# 远航系统整合与交接说明
 
-适用分支 `final_integration`。本文按用户能看到的功能说明整合范围，供组员接手、联调和验收。表中的“已整合”表示代码已经接入该分支。外部数据是否最新、调度是否运行、模型是否可用，需要在各自部署环境中检查。
+**交接分支** `final_integration`　·　**本轮功能提交** `4b27756`　·　**交接对象** LXY
 
-## 本轮主要改动
+远航面向正在评估海外市场的中国新能源汽车企业。即使还没有海外客户或渠道报价，用户也能先比较市场，再判断进入目标市场的条件、值得接洽的渠道和需要核实的问题。
 
-沿用团队主线的首页、市场洞察、机会评估和报告库。重点补充商品准入、跨市场问答、资料分级和关税采集，接通研究结果与报告。论文评分与人工复核沿用团队已有机制，本轮主要补充检索更新、资料使用规则和评测入口。
+## LXY 从这里开始
+
+本轮沿用主线的首页、全球市场洞察、市场机会评估和报告库，重点调整商品准入、AI 研究助手和资料使用规则。品牌与车型数据可继续在原模块推进。下列内容是建议的衔接方式，具体分工可再商量。
+
+**获取代码**　分支推送后，已有本地仓库的同学先保存手头改动，再在仓库根目录执行以下命令。已有个人开发分支可以继续保留。
+
+```sh
+git fetch origin
+git switch final_integration
+git pull --ff-only origin final_integration
+git log -1 --oneline
+```
+
+**首次启动**　准备 Python 3.12 和 Node.js 24。以下命令从仓库根目录开始，首次安装需要联网。演示使用临时 SQLite，无需配置 MySQL 或 API 密钥。
+
+Windows PowerShell
+
+```powershell
+cd 04_Backend
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.lock.txt
+.\.venv\Scripts\python.exe scripts/team_demo.py --build
+```
+
+macOS / Linux
+
+```sh
+cd 04_Backend
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements.lock.txt
+.venv/bin/python scripts/team_demo.py --build
+```
+
+打开 [本机演示页](http://127.0.0.1:8174/)，使用企业演示账号 `enterprise` 和密码 `Demo123!`。更新前端后重新执行带 `--build` 的启动命令。要用自己的 DeepSeek 账户，在启动命令末尾加 `--ai`，按提示输入密钥，调用可能计费。停止前导出需要保存的报告，临时库会随进程退出而清空。
+
+### 建议先验证这四条路径
+
+| 入口 | 操作 | 预期结果 |
+| --- | --- | --- |
+| 首页 → 商品准入 | 泰国、全新纯电乘用整车、一般贸易出口，保留标准模式 | 先看到渠道建议和车型批准条件。展开 HS 870380 可查看纯电与插混的区别，已有询盘时可复制核价清单 |
+| 商品准入 | 切换到印尼，再切换为当地生产投资 | 印尼整车进口先看转售资格。改为投资后切换到生产项目条件，整车进口测算消失 |
+| AI 研究助手 | 不选国家，问“近两年电动乘用车销量趋势如何？” | 展示有可比数据的市场及年度销量、同比和来源。可继续指定国家提问 |
+| 市场机会评估 → 我的研究报告 | 生成研究报告、保存新版本、回到报告库 | 能找到对应版本，研究范围和依据可回查 |
+
+### 品牌数据如何接入
+
+- 品牌与车型展示优先看 `05_Frontend/src/RegistrationMarket.vue`，数据口径和问答分别看 `registrations.js`、`registrationAnswer.js`，离线处理脚本是 `04_Backend/scripts/registration_market.py`。
+- 新增数据时保留市场、期间、动力类型、单位和原始来源。品牌注册量、全国销量、进口金额分开呈现。中国来源进口占比不能直接解释为中国品牌份额。
+- 联调时建议用同一市场、品牌和年份，对照页面与 AI 问答的数字。切换市场后再检查一次，缺失数据应明确提示，避免沿用上一市场的结果。
+- 当前待补的是两国具体税号在申报日适用的税率。获取可核实的海关资料前，继续保留历史测算标签。下方的审核、调度和采集功能也需按部署环境配置。
+
+## 数据链路与整合范围
+
+论文评分与人工复核沿用团队已有机制，本轮主要补充检索更新、资料使用规则和评测入口。
 
 | 功能 | 整合状态 | 实际能力 | 使用条件与限制 |
 | --- | --- | --- | --- |
@@ -22,9 +75,9 @@
 
 标准模式先回答建议接洽哪类渠道、哪些条件会改变判断。企业尚未接触经销商时，可直接阅读初筛结果和政策依据。已有询盘时再展开核价、材料清单或历史测算。对照技术要求勾选已备材料，进度仅供本次自查，切换条件或离开页面后重置。勾选完成不代表获得准入资格。
 
-整车进口先查看候选税号及车型范围。点击“复制核价清单”，将含市场、月份、原产文件状态的问题交给进口方或报关行。核对答复时查阅目标国海关入口。材料表逐项列明需要准备的文件及获取对象。
+有询盘后，展开“已有询盘，核对进口税率与报价”，查看候选税号及车型范围。点击“复制核价清单”，将含市场、月份、原产文件状态的问题交给进口方或报关行。核对答复时查阅目标国海关入口。材料表逐项列明需要准备的文件及获取对象。
 
-展开 HS 870380 可对照纯电与插混的商品范围，并查看 WTO 最惠国及非最惠国数据的最近覆盖年份。商品目录和覆盖表随仓库提供，本机同步过 WTO IDB 时另列年度通知记录。年份只能说明数据覆盖，不能用来认定具体商品的当期税率。更新方法见[关税采集说明](../04_Backend/TARIFF_PIPELINE.md)。
+展开 HS 870380 可对照纯电与插混的商品范围，并查看 WTO 最惠国及非最惠国数据的最近覆盖年份。商品目录和覆盖表随仓库提供，本机同步过 WTO IDB 时另列年度通知记录。年份只能说明数据覆盖，不能用来认定具体商品的当期税率。更新方法见[关税采集说明](https://github.com/damien-jkj/industry-go-global-intelligent-system/blob/final_integration/04_Backend/TARIFF_PIPELINE.md)。
 
 展开“按 2022 年历史税表试算单车关税”，输入每辆车的计税价格，或点“试算”使用示例金额。两种情景均按计税价格乘以对应历史税率计算，仅比较进口关税。切换为电池、散件或当地生产投资后不再套用整车进口税表。测算与勾选情况不写入报告。
 
@@ -52,9 +105,13 @@
 
 ## 代码与验收入口
 
+截至功能提交 `4b27756`，本地已通过 49 项后端专项测试和 31 项浏览器流程检查，前端构建通过。浏览器脚本使用隔离测试库，避免对团队共享数据库运行写入测试。
+
+以下链接指向 GitHub 整合分支，推送后可用有仓库权限的账号打开。
+
 | 需要核对的内容 | 对应实现 |
 | --- | --- |
-| 筛查、政策要点及历史税表 | [筛查规则](../04_Backend/app/screening.py)、[政策笔记](../04_Backend/app/policy_notes.py)、[接口](../04_Backend/app/main.py)、[准入页面](../05_Frontend/src/ProductScreen.vue)、[情景测算与材料清单](../05_Frontend/src/AccessPlan.vue) |
-| 问答与资料范围 | [问答工具](../04_Backend/app/qa_tools.py)、[资料准入](../04_Backend/app/admission.py)、[研究助手](../05_Frontend/src/EvidenceQA.vue) |
-| 采集、审核和更新 | [官网发现](../04_Backend/app/discovery_service.py)、[论文审核](../04_Backend/app/academic_review.py)、[统计冲突检查](../04_Backend/app/statistics_agent.py)、[调度](../04_Backend/scripts/run_updates.py)、[关税重试](../04_Backend/app/tariff_collect.py) |
-| 复现与回归 | [环境配置](../README.md)、[商品筛查测试](../04_Backend/tests/test_product_screening.py)、[跨市场问答测试](../04_Backend/tests/test_qa_optional_market.py)、[浏览器流程](../05_Frontend/tests/integration.cjs) |
+| 筛查、政策要点及历史税表 | [筛查规则](https://github.com/damien-jkj/industry-go-global-intelligent-system/blob/final_integration/04_Backend/app/screening.py)、[政策笔记](https://github.com/damien-jkj/industry-go-global-intelligent-system/blob/final_integration/04_Backend/app/policy_notes.py)、[接口](https://github.com/damien-jkj/industry-go-global-intelligent-system/blob/final_integration/04_Backend/app/main.py)、[准入页面](https://github.com/damien-jkj/industry-go-global-intelligent-system/blob/final_integration/05_Frontend/src/ProductScreen.vue)、[情景测算与材料清单](https://github.com/damien-jkj/industry-go-global-intelligent-system/blob/final_integration/05_Frontend/src/AccessPlan.vue) |
+| 问答与资料范围 | [问答工具](https://github.com/damien-jkj/industry-go-global-intelligent-system/blob/final_integration/04_Backend/app/qa_tools.py)、[资料准入](https://github.com/damien-jkj/industry-go-global-intelligent-system/blob/final_integration/04_Backend/app/admission.py)、[研究助手](https://github.com/damien-jkj/industry-go-global-intelligent-system/blob/final_integration/05_Frontend/src/EvidenceQA.vue) |
+| 采集、审核和更新 | [官网发现](https://github.com/damien-jkj/industry-go-global-intelligent-system/blob/final_integration/04_Backend/app/discovery_service.py)、[论文审核](https://github.com/damien-jkj/industry-go-global-intelligent-system/blob/final_integration/04_Backend/app/academic_review.py)、[统计冲突检查](https://github.com/damien-jkj/industry-go-global-intelligent-system/blob/final_integration/04_Backend/app/statistics_agent.py)、[调度](https://github.com/damien-jkj/industry-go-global-intelligent-system/blob/final_integration/04_Backend/scripts/run_updates.py)、[关税重试](https://github.com/damien-jkj/industry-go-global-intelligent-system/blob/final_integration/04_Backend/app/tariff_collect.py) |
+| 复现与回归 | [环境配置](https://github.com/damien-jkj/industry-go-global-intelligent-system/blob/final_integration/README.md)、[商品筛查测试](https://github.com/damien-jkj/industry-go-global-intelligent-system/blob/final_integration/04_Backend/tests/test_product_screening.py)、[跨市场问答测试](https://github.com/damien-jkj/industry-go-global-intelligent-system/blob/final_integration/04_Backend/tests/test_qa_optional_market.py)、[浏览器流程](https://github.com/damien-jkj/industry-go-global-intelligent-system/blob/final_integration/05_Frontend/tests/integration.cjs) |
