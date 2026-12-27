@@ -1,7 +1,7 @@
 <script setup>
 import {inject,onActivated,watch} from 'vue'
-import {routeQuestion,registrationCountry,rankingSummary,recoverRanking} from './questionRoute'
-import {tradeAnswer} from './trade'
+import {routeQuestion,registrationCountry,rankingSummary,recoverRanking,previousRanking} from './questionRoute'
+import {tradeAnswer,money,growthText} from './trade'
 const w=inject('workspace')
 
 import LookupRetail from './LookupRetail.vue'
@@ -99,7 +99,7 @@ function visibleNotes(result){
  const notes=result.gaps||[]
  return result.related?.length ? notes.filter(note=>!note.startsWith('没有找到能直接回答这个问题的资料')) : notes
 }
-function answerText(result,includeReading=false){return [result.notice,result.scope_note,result.assessment?.conclusion,...(result.question_answers||[]).map(a=>a.question+'\n'+a.text),result.assessment?.rationale,...(result.assessment?.limitations||[]),...(result.recommendations||[]).map(i=>i.text+'：'+i.rationale),result.general_advice,...(result.direct_answers||[]).map(i=>i.text),...(result.analogies||[]).map(i=>i.text),...(includeReading?result.annual_metrics||[]:[]).map(i=>i.text),...visibleNotes(result),...(includeReading && result.registrations ? [result.registrations.summary||result.answer,result.registrations.credit,result.registrations.source,result.registrations.license] : []),...(includeReading && result.lookup_guide ? ['查找建议（非直接依据） '+result.lookup_guide.text,...result.lookup_guide.links.map(l=>l.label+' '+(safeUrl(l.url)||''))] : []),...(includeReading && result.related||[]).map(r=>'相关资料（仅供阅读） '+r.title+' '+(safeUrl(r.url)||''))].filter(Boolean).join('\n\n')}
+function answerText(result,includeReading=false){return [result.notice,result.scope_note,result.assessment?.conclusion,result.rankingText,...(result.question_answers||[]).map(a=>a.question+'\n'+a.text),result.assessment?.rationale,...(result.assessment?.limitations||[]),...(result.recommendations||[]).map(i=>i.text+'：'+i.rationale),result.general_advice,...(result.direct_answers||[]).map(i=>i.text),...(result.analogies||[]).map(i=>i.text),...(includeReading?result.annual_metrics||[]:[]).map(i=>i.text),...visibleNotes(result),...(includeReading && result.registrations ? [result.registrations.summary||result.answer,result.registrations.credit,result.registrations.source,result.registrations.license] : []),...(includeReading && result.lookup_guide ? ['查找建议（非直接依据） '+result.lookup_guide.text,...result.lookup_guide.links.map(l=>l.label+' '+(safeUrl(l.url)||''))] : []),...(includeReading && result.related||[]).map(r=>'相关资料（仅供阅读） '+r.title+' '+(safeUrl(r.url)||''))].filter(Boolean).join('\n\n')}
 function historyBefore(chat,index){return chat.turns.slice(0,index).filter(t=>t.state==='done').slice(-3).flatMap(t=>[{role:'user',content:t.question.slice(0,2000)},{role:'assistant',content:answerText(t.result).slice(0,2000)||'本轮没有足够依据形成结论。'}])}
 async function run(chat,turn,index){
  const active={controller:new AbortController(),chat,turn};request.value=active;turn.state='pending';turn.error='';scrollBottom()
@@ -114,6 +114,7 @@ async function run(chat,turn,index){
      return
     }
     turn.result=rankingSummary(data)
+    if(turn.continuation)turn.result.notice='当前使用本地排名。要获取下一步建议，请启用智能分析后再追问。'
     turn.state='done'
     return
    }
@@ -135,6 +136,9 @@ async function run(chat,turn,index){
     if(!data)throw error
    }finally{clearInterval(timer)}
    if(request.value!==active)return
+   if(turn.continuation && data.model_used && !data.recommendations?.length){
+    data.notice='本轮没有生成具体行动建议，以下保留候选市场比较。'
+   }
    turn.result=data
    turn.state='done'
    return
@@ -162,11 +166,12 @@ async function run(chat,turn,index){
 function submit(){const chat=current.value,q=chat.draft.trim();if(!q||busy.value||checking.value)return
  settingsOpen.value=false
  if(chat.fromPage && chat.turns.length){chat.local='';chat.study=null;chat.fromPage=false}
- const local=routeQuestion(q,chat.country,chat.turns.at(-1)?.local,topic.value)
+ const priorStudy=previousRanking(q,chat.turns.at(-1))
+ const local=priorStudy?'advice':routeQuestion(q,chat.country,chat.turns.at(-1)?.local,topic.value)
  const rankingOnly=local==='advice'&&(!tradeAI.value||!preferAI.value)
  if(local==='advice'&&!rankingOnly&&!window.confirm('将问题和贸易评估资料发送至模型，需求解析与研判可能分别计费。继续吗？'))return
  const country=local==='registration'?registrationCountry(q,chat.turns.at(-1)?.local==='registration'?chat.turns.at(-1).country:chat.country):chat.country
- const turn={country,local,study:chat.study,id:uid(),question:q,planning:!!(canAnalyze.value&&preferAI.value&&planning.value),strategy:rankingOnly?'ranking':local|| (canAnalyze.value&&preferAI.value?'assisted':'lookup'),state:'pending',result:null,error:''};chat.turns.push(turn);if(chat.turns.length===1)chat.title=q.slice(0,28);chat.draft='';resizeInput();run(chat,turn,chat.turns.length-1)}
+ const turn={country,local,study:priorStudy||chat.study,continuation:!!priorStudy,id:uid(),question:q,planning:!!(canAnalyze.value&&preferAI.value&&planning.value),strategy:rankingOnly?'ranking':local|| (canAnalyze.value&&preferAI.value?'assisted':'lookup'),state:'pending',result:null,error:''};chat.turns.push(turn);if(chat.turns.length===1)chat.title=q.slice(0,28);chat.draft='';resizeInput();run(chat,turn,chat.turns.length-1)}
 function retry(turn){if(busy.value)return;if(['assisted','advice'].includes(turn.strategy)&&!window.confirm('重新请求 DeepSeek 可能产生 API 费用，继续吗？'))return;run(current.value,turn,turn.contextEnd??current.value.turns.indexOf(turn))}
 function stop(){const active=request.value;if(!active)return;request.value=null;active.turn.state='cancelled';active.controller.abort();scrollBottom()}
 function onKey(e){if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();submit()}}
@@ -188,7 +193,7 @@ function writeReport(turn){
  const action=result.recommendations?.[0]
  const draft=[result.model_attempted&&!result.model_used&&'本次仅采用本地量化排名。',a.conclusion&&'## 初步判断\n'+a.conclusion,
    ...(result.question_answers||[]).map(pair=>'## '+pair.question+'\n'+pair.text),
-   a.rationale&&'## 筛选依据\n'+a.rationale,
+   a.rationale&&'## 选择理由\n'+a.rationale,
    action&&'## 优先核查\n'+action.text+(action.rationale?'\n'+action.rationale:''),
    (a.limitations?.length||result.gaps?.length)&&'## 决策边界\n'+[...(a.limitations||[]),...(result.gaps||[])].slice(0,2).join('\n'),
    sources&&'## 资料来源\n'+sources].filter(Boolean).join('\n\n')
@@ -251,11 +256,23 @@ onMounted(check);onBeforeUnmount(stop)
        <p v-if="turn.result.unreviewed_source_ids?.length" role="note" style="color:#895311">本次引用中有 {{turn.result.unreviewed_source_ids.length}} 份资料未经人工复核，请对照原文。</p>
        <p v-if="turn.result.notice" class="lookup-notice" role="status">{{turn.result.notice}}</p>
        <p v-if="turn.result.scope_note" class="lookup-notice">{{turn.result.scope_note}}</p>
-       <AIJudgment :result="turn.result"/>
+       <AIJudgment :result="turn.result">
+        <div v-if="turn.result.study?.items.length" class="lookup-table ranking-table" tabindex="0" role="region" aria-label="候选市场对比">
+         <table>
+          <caption>纯电乘用车进口 · 按综合评分排序</caption>
+          <thead><tr><th scope="col">市场</th><th scope="col">{{turn.result.study.plan.year}} 年进口额</th><th scope="col">同比</th><th scope="col">三年复合增速</th><th scope="col">中国来源占比</th></tr></thead>
+          <tbody><tr v-for="row in turn.result.study.items" :key="row.code">
+           <th scope="row">{{row.rank}}. {{row.name}}</th><td>{{money(row.total)}}</td>
+           <td>{{growthText(row.growth)}}</td><td>{{growthText(row.cagr)}}</td>
+           <td>{{Number.isFinite(row.share)?(row.share*100).toFixed(1)+'%':'—'}}</td>
+          </tr></tbody>
+         </table>
+        </div>
+       </AIJudgment>
        <details v-if="turn.result.study" class="chat-detail">
         <summary>查看计算依据与工具结果</summary>
         <p>数据版本 {{turn.result.version.slice(0,12)}} · UN Comtrade · 熵权 TOPSIS · 聚类 · 偏好敏感性</p>
-        <p v-for="r in turn.result.study.items" :key="r.code">{{r.name}}　{{r.segment}} {{r.small_base?' · 小基数':''}} {{r.sensitive?' · 排名对偏好敏感':''}}
+        <p v-for="r in turn.result.study.items" :key="r.code">{{r.name}}　{{r.score}} 分 · {{r.segment}} {{r.small_base?' · 小基数':''}} {{r.sensitive?' · 排名对偏好敏感':''}}
          <span v-if="r.months"> · 月度覆盖 {{r.months.filter(n=>n!=null).length}} / 12</span>
          <span v-if="r.origins"> · 进口来源 {{r.origins.map(x=>x.name).join('、')||'无完整分布'}}</span>
          <span v-if="turn.result.tools.includes('forecast')">{{r.backtest?' · 历史回测 WAPE '+r.backtest.wape+'%（基线 '+r.backtest.baseline+'%）':' · 缺少回测记录'}}</span>
@@ -273,7 +290,7 @@ onMounted(check);onBeforeUnmount(stop)
         </tr></tbody></table>
        </div>
        <component v-if="turn.result.direct_answers?.length && (paragraphs(turn.result).length || turn.result.direct_answers.some(i=>i.retail))" :is="turn.result.assessment?'details':'div'" :class="turn.result.assessment?'chat-detail':'chat-answer-section'">
-        <summary v-if="turn.result.assessment"><BookOpen :size="14"/>展开逐条依据与引用<ChevronDown :size="14"/></summary>
+        <summary v-if="turn.result.assessment"><BookOpen :size="14"/>{{turn.result.study?'各市场的优势与风险':'展开逐条依据与引用'}}<ChevronDown :size="14"/></summary>
         <h2 v-else-if="!tableItems(turn.result).length">依据支持的回答</h2>
        <LookupRetail v-for="entry in turn.result.direct_answers.filter(i=>i.retail)" :key="entry.source_ids[0]" :page="source(turn,entry.source_ids[0])"/>
        <div v-for="(item,n) in paragraphs(turn.result)" :key="n" class="answer-paragraph">
@@ -327,6 +344,7 @@ onMounted(check);onBeforeUnmount(stop)
        <details v-if="turn.result.tips?.length" class="chat-detail chat-tips"><summary><Sparkles :size="14"/>温馨提示 <span>{{turn.result.tips.length}} 项</span><ChevronDown :size="14"/></summary><QAGuidance :tips="turn.result.tips" :sources="turn.result.evidence||[]" requested/></details>
        <details v-if="turn.result.evidence?.length" class="chat-detail chat-sources"><summary><BookOpen :size="14"/>来源与资料版本 <span>{{turn.result.evidence.length}} 条</span><ChevronDown :size="14"/></summary><article v-for="r in turn.result.evidence" :key="r.id"><a :href="safeUrl(r.url)" target="_blank" rel="noopener noreferrer">{{r.title}} ↗</a><small>{{r.id}} · {{r.country}} · 版本 {{r.version||1}} · {{reviewLabel(r)}}</small><p>{{r.period}}</p><p>{{r.scope}}</p><p v-if="r.summary">{{r.summary}}</p><template v-for="ref in r.references||[]" :key="ref.url"><a v-if="ref.url!==r.url" :href="safeUrl(ref.url)" target="_blank" rel="noopener noreferrer">{{ref.title}} ↗</a></template><ResearchDetails :record="r"/></article></details>
        <div v-if="index===current.turns.length-1" class="lookup-actions">
+        <button v-if="!turn.continuation && turn.result.study?.items.length && tradeAI && preferAI && !turn.result.recommendations?.length" :disabled="busy" @click="suggest('针对这批候选市场，下一步怎么做？')">下一步怎么做？</button>
         <button v-if="turn.result.suggest_explore" :disabled="busy" @click="explore(turn)">在探索模式重新提问 ↗</button>
         <small v-if="canAnalyze && turn.result.markets?.length===1 && turn.result.evidence?.length>5">研判一次最多使用 5 份资料。可选一个主题继续提问。</small>
         <button v-if="canAnalyze && !turn.result.registrations && !turn.result.unsupported_breakdown && !turn.result.exact_code && turn.strategy!=='assisted' && turn.result.evidence?.length<=5 && (turn.result.evidence?.length || !turn.result.query_preprocessing?.retrieval_steps?.length) && turn.result.markets?.length===1" :disabled="busy" @click="analyze(turn)">用 DeepSeek 进一步研判 · {{turn.result.markets[0]}}</button>
@@ -508,6 +526,9 @@ onMounted(check);onBeforeUnmount(stop)
 .lookup-table thead th{background:#eff6fa;font-weight:600;white-space:nowrap}
 .lookup-table td div{white-space:nowrap}
 .lookup-table a{color:#106486;display:block}
+.ranking-table caption{text-align:left;font-weight:600;margin-bottom:6px}
+.ranking-table table{background:white;font-variant-numeric:tabular-nums}
+.ranking-table td,.ranking-table thead th:not(:first-child){text-align:right;white-space:nowrap}
 .lookup-table small{color:#5c7481;margin-right:6px}
 .lookup-table tbody tr:nth-child(even){background:#f9fbfc}
 .retrieved-topic{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:14px 0 6px;color:#1d5269;font-size:15px}

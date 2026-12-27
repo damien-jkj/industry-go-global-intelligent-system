@@ -2,7 +2,7 @@ import catalog from './globalMarkets.json'
 import {ref,watch,reactive,provide} from 'vue'
 import {api,backendMode} from './api'
 import {scenarioText} from './forecastV2'
-import {money} from './trade'
+import {money,growthText} from './trade'
 
 function briefing(study){
  const [lead,...others]=study.items
@@ -70,7 +70,7 @@ export function setupWorkspace(user,tab,navigate){
    for(const x of study.items){
     bars[x.name]=x.total
     parts.push(x.rank+'. '+x.name+'　'+x.score+' 分（偏好名次 '+x.best+'–'+x.worst+'）　'+x.segment+(x.small_base?' · 小基数':'')+(x.sensitive?' · 偏好敏感':'')+(x.pareto?' · 前沿':''),
-     '进口 '+money(x.total)+' · 三年复合增速 '+(100*x.cagr).toFixed(1)+'% · 中国来源 '+(100*x.share).toFixed(1)+'% · 来源 HHI '+(x.hhi??'缺报'))
+     '进口 '+money(x.total)+' · 同比 '+growthText(x.growth)+' · 三年复合增速 '+growthText(x.cagr)+' · 中国来源 '+(100*x.share).toFixed(1)+'% · 来源 HHI '+(x.hhi??'缺报'))
     if(x.reliability)parts.push('数据质量 '+x.reliability.score+'/100 · 月度覆盖 '+x.reliability.months+'/12 '+(x.reliability.warnings||[]).join('、'))
     if(x.backtest)parts.push('2025 下半年回测 WAPE '+x.backtest.wape+'%，上月值基线 '+x.backtest.baseline+'%。')
    }

@@ -55,6 +55,7 @@ def test_advice_requires_two_valid_responses(monkeypatch):
     assert response.status_code==200 and 'never-forward' not in response.text
     assert response.json()['calls'][1]['thinking_confirmed']
     assert len(response.json()['direct_answers'])==5
+    assert response.json()["recommendations"]==[]
     assert response.json()['study']['items'][0]['months']
     assert c.get('/api/decision/progress/check').json()['stage']
     assert not client('enterprise').get('/api/decision/progress/check').json()['stage']
@@ -137,3 +138,49 @@ def test_multi_market_references_require_known_codes():
     assert _resolve_answer('[ SVK ]与[MDA]',candidates)=='斯洛伐克与摩尔多瓦'
     for text in ['[USA]', '[SVK,xxx]', '[SVK', '[SVK]和[未知市场]']:
         assert not _resolve_answer(text,candidates)
+
+
+def test_market_comparison_and_actions_are_separate(monkeypatch):
+    import json
+    c=client('enterprise')
+    monkeypatch.setattr(qa_service,'model_status',lambda:dict(enabled=True,key_configured=True))
+    def mock(messages,**kwargs):
+        if not kwargs.get('thinking'):
+            return dict(region='欧洲',limit=5)
+        payload=json.loads(messages[-1]['content'])
+        items=payload['items']
+        notes=[dict(code=r['code'],reason='历史增速较高',risk='规模较小') for r in items]
+        if '下一步' in payload['question']:
+            assert 'action 字段' in messages[0]['content']
+            notes[1]['action']='用当地经销商的采购意向判断首批规模'
+        else:
+            assert 'action 字段' not in messages[0]['content']
+        return dict(priority=notes[1]['code'],markets=notes)
+    monkeypatch.setattr(qa_service,'model_json',mock)
+    question='推荐 5 个欧洲市场，比较进口规模和增长潜力'
+    data=c.post(url+'advice',json=dict(question=question)).json()
+    study=data['study']
+    assert not data['recommendations']
+    assert all('同比' in item['text'] for item in data['direct_answers'])
+    assert study['comparison']==data['assessment']['conclusion']
+    assert study['comparison']==c.post(url+'research',json=dict(question=question)).json()['comparison']
+    follow=c.post(url+'advice',json=dict(question='针对这批候选市场，下一步怎么做？',
+        scope=study['plan'],version=study['version'])).json()
+    assert len(follow['recommendations'])==1
+    assert follow['recommendations'][0]['text'].startswith(study['items'][1]['name'])
+    assert follow['study']['comparison']==study['comparison']
+
+
+def test_comparison_uses_observations_and_handles_empty_and_negative_growth():
+    from app.trade_research import candidate_comparison,wants_action
+    a=dict(name='甲',total=8e8,growth=.05,cagr=-.02)
+    b=dict(name='乙',total=4e7,growth=-.057,cagr=.27)
+    summary=candidate_comparison([b,a],2025)
+    assert '甲进口额最大' in summary and '乙近三年复合增速最高' in summary
+    assert '同比下降 5.7%' in summary and '年均增长 27.0%' in summary
+    assert '仍未实现增长' in candidate_comparison([a,dict(b,cagr=-.1)],2025)
+    assert '同比' in candidate_comparison([a],2025)
+    assert not candidate_comparison([],2025)
+    assert wants_action('推荐市场并说明进入策略')
+    assert not wants_action('推荐欧洲市场，不需要行动建议')
+    assert not wants_action('哪些市场值得优先进入？')

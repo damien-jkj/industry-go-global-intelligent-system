@@ -1,5 +1,6 @@
 export const years=Array.from({length:9},(_,i)=>2017+i)
 export const money=v=>v==null?'—':(Math.abs(v)>=1e8?(v/1e8).toFixed(2)+' 亿':Math.abs(v)>=1e4?(v/1e4).toFixed(2)+' 万':v.toFixed(2))+'美元'
+export const growthText=value=>Number.isFinite(value)?(value>0?'+':'')+(value*100).toFixed(1)+'%':'—'
 export const percent=v=>v==null?'—':v.toFixed(2)+'%'
 const minus=(x,y)=>x==null||y==null?null:x-y
 const ratio=(x,y)=>x==null||!y?null:100*x/y

@@ -1,3 +1,4 @@
+import {money,growthText} from './trade.js'
 import catalog from './globalMarkets.json' with {type:'json'}
 
 // Keep large brand datasets lazy. Include archived markets outside the trade catalog.
@@ -29,13 +30,20 @@ export function routeQuestion(text, country, previous, override=''){
  return ''
 }
 
+// Only short, unqualified follow-ups inherit the previous selection. A new
+// region, year, country or other screening criteria must get a fresh plan.
+export function previousRanking(text,previous){
+ if(previous?.state!=='done'||!previous.result?.study?.items?.length)return
+ if(/^(?:(?:针对|基于)?(?:这批|这些|上述|刚才的)(?:候选)?市场[，, ]*)?(?:那|那么)?(?:下一步(?:应该|该)?(?:怎么做|做什么|怎么推进|如何推进)?|接下来怎么做|如何落地|怎么落地|(?:请)?(?:给出|给我)?(?:具体的?)?行动建议)[呢吗？?！!。]*$/.test(text.trim()))return previous.result.study
+}
+
 export function rankingSummary(study){
  const {items,plan,eligible,version}=study
- const conclusion=items.length?'优先调研'+items.map(r=>r.name).join('、')+'。':'没有市场符合当前筛选条件。'
- const rationale=items.map(r=>r.rank+'. '+r.name+' '+r.score+' 分，进口额 '+(r.total/1e8).toFixed(2)+' 亿美元，中国来源占比 '+(r.share*100).toFixed(1)+'%。').join('\n')
- return {study,version,tools:[],model_used:false,
+ const conclusion=study.comparison||(items.length?'优先调研'+items.map(r=>r.name).join('、')+'。':'没有市场符合当前筛选条件。')
+ const rationale=items.map(r=>r.rank+'. '+r.name+' '+r.score+' 分，进口额 '+money(r.total)+'，同比 '+growthText(r.growth)+'，三年复合增速 '+growthText(r.cagr)+'，中国来源占比 '+(r.share*100).toFixed(1)+'%。').join('\n')
+ return {study,version,tools:[],model_used:false,rankingText:rationale,
   scope_note:plan.year+' 年 · '+plan.region+' · '+plan.profile+'偏好 · 最低进口额 '+plan.minimum.toLocaleString()+' 美元 · '+eligible+' 个可比市场',
-  assessment:{basis:'trade',source_ids:[],conclusion,rationale:rationale||'可尝试扩大地区范围或降低最低进口额。',
+  assessment:{basis:'trade',source_ids:[],conclusion,rationale:items.length?'综合评分最高的市场是'+items[0].name+'。':'可尝试扩大地区范围或降低最低进口额。',
   limitations:['按纯电乘用车进口数据计算调研顺序，不能据此推断销量或利润。']}}
 }
 

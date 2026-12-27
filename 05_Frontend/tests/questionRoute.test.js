@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {routeQuestion,registrationCountry,rankingSummary,recoverRanking} from '../src/questionRoute.js'
+import {routeQuestion,registrationCountry,rankingSummary,recoverRanking,previousRanking} from '../src/questionRoute.js'
 import coverage from '../src/brandCoverage.json' with {type:'json'}
 import archive from '../src/registrationHistory.json' with {type:'json'}
 import {countryBrief} from '../src/countryBrief.js'
-import {tradeAnswer} from '../src/trade.js'
+import {tradeAnswer,growthText} from '../src/trade.js'
 import db from '../src/tradeSnapshot.json' with {type:'json'}
 
 test('home recommendation is distinct from an import lookup',()=>{
@@ -75,4 +75,18 @@ test('only a matching computed study survives failed market interpretation',()=>
  assert.equal(recoverRanking({...detail,stage:'需求解析'}),null)
  assert.equal(recoverRanking({...detail,code:'STALE_SNAPSHOT'}),null)
  assert.equal(recoverRanking(undefined),null)
+})
+
+test('next steps keep the selection without silently constraining a fresh comparison',()=>{
+ const study={items:[{name:'英国',rank:1,score:81,total:1e9,cagr:.1,growth:-.057,share:.2}],
+  comparison:'英国进口额最大',plan:{minimum:0,region:'欧洲',year:2025},version:'same',eligible:33}
+ const result=rankingSummary(study)
+ assert.equal(result.assessment.conclusion,study.comparison)
+ assert.match(result.rankingText,/同比 -5.7%，三年复合增速 \+10.0%/)
+ assert.equal(growthText(undefined),'—')
+ const prev={state:'done',result}
+ assert.equal(previousRanking('针对这批候选市场，下一步怎么做？',prev),study)
+ assert.equal(previousRanking('下一步怎么做？',prev),study)
+ assert.equal(previousRanking('推荐 5 个亚洲市场，下一步怎么做？',prev),undefined)
+ assert.equal(previousRanking('下一步怎么做？',{state:'error',result}),undefined)
 })
