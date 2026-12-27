@@ -1,4 +1,5 @@
 <script setup>
+import AccessPlan from './AccessPlan.vue'
 import {policyHighlight} from './policyHighlights'
 import RegistrationSteps from './RegistrationSteps.vue'
 import VehicleBrief from './VehicleBrief.vue'
@@ -17,21 +18,6 @@ const request=computed(()=>({
  origin_document:props.form.business==='一般贸易出口'?props.form.document:'unknown'
 }))
 const investment=computed(()=>props.form.business==='当地生产投资')
-const schedule=ref(null),loadingExtra=ref(false),extraError=ref('')
-async function previewSchedule(){
- if(loadingExtra.value||props.changed||props.scan.review_mode!=='standard')return
- const id=sequence
- loadingExtra.value=true
- extraError.value=''
- try{
-  const {data}=await screenCompliance({...request.value,review_mode:'explore'})
-  if(id!==sequence)return
-  schedule.value=data.tariff_history
-  if(!schedule.value)extraError.value='当前条件暂无可对照的历史税表。'
- }catch{
-  if(id===sequence)extraError.value='暂时无法加载历史税表，请重试。'
- }finally{if(id===sequence)loadingExtra.value=false}
-}
 const directory=computed(()=>[
  ...(props.result?.directory||[]), ...(props.result?.process_guides||[])
 ].sort((a,b)=>Number(!!a.historical)-Number(!!b.historical)))
@@ -65,7 +51,7 @@ const overview=computed(()=>{
 })
 const remaining=computed(()=>props.result?.checklist.filter(i=>!overview.value.some(([,text])=>text===i.action))||[])
 let sequence=0,timer
-function invalidate(){clearTimeout(timer);sequence++;schedule.value=null;loadingExtra.value=false;extraError.value='';busy.value=false;error.value='';emit('result',null)}
+function invalidate(){clearTimeout(timer);sequence++;busy.value=false;error.value='';emit('result',null)}
 watch([request,()=>props.changed,()=>props.scan.generated_at],()=>{
  invalidate()
  if(!props.changed)timer=setTimeout(check,220)
@@ -104,8 +90,9 @@ async function check(){
  <p v-if="changed" role="status">上方扫描条件已更改，请先重新扫描市场。</p>
  <p v-if="busy" role="status">正在核对商品和适用条件…</p>
  <p v-if="error" role="alert">{{error}}</p>
- <div v-if="result&&!changed" aria-live="polite">
-  <section v-if="!compact" class="check-plan">
+ <div v-if="result&&!changed">
+  <AccessPlan v-if="scan.review_mode==='standard'" :country="country" :form="form" :documents="directory" :schedule="result.reference_schedule"/>
+  <section v-else class="check-plan">
    <h3>{{investment?'投资前先核对什么？':'报价前先核对什么？'}}</h3>
    <p class="boundary">{{investment?result.boundary:result.vehicle_brief?.decision || guidance}}</p>
    <dl><template v-for="[title,text] in overview" :key="title"><dt>{{title}}</dt><dd>{{text}}</dd></template></dl>
@@ -124,18 +111,12 @@ async function check(){
      </tr>
     </tbody>
    </table>
-   <template v-if="result.has_historical_schedule">
-    <button type="button" :disabled="loadingExtra" :aria-expanded="!!schedule" @click="schedule?schedule=null:previewSchedule()">{{loadingExtra?'正在加载…':schedule?'收起历史税表':'查看 2022 年历史税表对照'}}</button>
-    <p v-if="extraError" role="alert">{{extraError}}</p>
-    <TariffHistory v-if="schedule" :entry="schedule"/>
-   </template>
+   <details v-if="result.reference_schedule">
+    <summary>查看 2022 年历史税表对照</summary>
+    <TariffHistory :entry="result.reference_schedule"/>
+   </details>
    <p class="scope">{{reminder}}</p>
   </section>
-  <details v-if="compact">
-   <summary>查看{{investment?'投资准备':'报价准备'}}清单</summary>
-   <p>{{investment?result.boundary:guidance}}</p>
-   <dl><template v-for="item in result.checklist" :key="item.title"><dt>{{item.title}}</dt><dd>{{item.action}}</dd></template></dl>
-  </details>
   <VehicleBrief v-if="result.vehicle_brief" :brief="result.vehicle_brief" compact/>
   <TariffHistory v-if="result.tariff_history" :entry="result.tariff_history"/>
   <article v-for="r in result.matched" :key="r.source_id">
@@ -177,7 +158,6 @@ async function check(){
 .reference-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
 .screening .reference-head h3{margin:0}
 .screening .reference .scope{margin-top:14px;font-size:13px}
-.screening .reference button{display:block;color:#076984;background:#eef7fa;cursor:pointer;font:inherit;font-weight:600;border:1px solid #c5dfe9;border-radius:7px;padding:7px 13px;margin:14px 0 0}
 .screening .criteria h2{font-size:18px;margin:0 0 5px}
 .screening{color:#17384b;font-size:14px;line-height:1.65;overflow-wrap:anywhere}
 .screening h2,.screening p,.screening dd{margin:0}

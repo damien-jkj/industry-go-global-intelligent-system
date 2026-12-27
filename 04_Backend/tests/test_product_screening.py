@@ -411,3 +411,20 @@ def test_optional_directory_is_separate_from_reviewed_evidence():
     assert res == c.post(ENDPOINT, json=args).json()
     args['review_mode'] = 'strict'
     assert 'directory' not in c.post(ENDPOINT+'?directory=true',json=args).raise_for_status().json()
+
+
+@pytest.mark.parametrize('index,ordinary,agreement', [(0,80,0),(2,50,50)])
+def test_historical_scenario_only_for_standard_directory(index,ordinary,agreement):
+    c = session('enterprise')
+    def query(mode, directory=True, **fields):
+        url = ENDPOINT + ('?directory=true' if directory else '')
+        return c.post(url,json=payload(index,review_mode=mode,**fields)).raise_for_status().json()
+    result = query('standard')
+    ref = result['reference_schedule']
+    assert ref['usage']=='historical_comparison_only'
+    assert (ref['ordinary']['percent'],ref['acfta']['percent'])==(ordinary,agreement)
+    assert result['tariff_history'] is result['tariff_rate'] is result['eligibility'] is None
+    assert 'reference_schedule' not in query('strict')
+    assert 'reference_schedule' not in query('standard',False)
+    assert 'reference_schedule' not in query('standard',business='当地生产投资')
+    assert 'reference_schedule' not in query('standard',import_month='2020-01')

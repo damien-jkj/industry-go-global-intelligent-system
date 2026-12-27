@@ -49,6 +49,8 @@ def screen(request: ScreeningRequest,user=Depends(current_user),directory:bool=F
     if directory and result['review_mode']=='standard' and result['scope']=='product_triage':
         lookup = screen_product(request.model_copy(update={'review_mode':'explore'}), rows)
         result['has_historical_schedule'] = bool(lookup.get('tariff_history'))
+        if result['has_historical_schedule']:
+            result['reference_schedule'] = lookup['tariff_history']
         shown = {item['source_id'] for item in result['process_guides'] + result['matched']}
         by_id = {r['id']:r for r in lookup['evidence']}
         result['directory'] = [

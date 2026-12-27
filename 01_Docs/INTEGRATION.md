@@ -20,7 +20,11 @@
 
 从首页点“核查商品准入”，或在侧栏选择“商品准入”。选择目标市场、商品和业务方式后自动筛查。一般贸易出口可补充预计进口月份和产地文件情况。当地生产投资改看项目申请、生产工序和上市条件。
 
-标准模式直接展示政策要点。表格按事项列出关键条件及原文链接，表末统一提示需要核对的内容。展开准备清单可查看具体操作。原始版本使用简明要点，资料修订后显示对应版本的摘要。待复核内容单独标记，原审核状态保持不变，也不会作为标准模式的报告依据。
+标准模式先提示优先办理事项，随后按场景展示关税测算或投资条件。对照技术要求勾选已备材料，进度仅供本次自查，切换条件或离开页面后重置。勾选完成不代表获得准入资格。
+
+整车进口可输入每辆车的计税价格，或点“试算”使用示例金额。两种情景均按计税价格乘以对应历史税率计算，仅比较进口关税。切换为电池、散件或当地生产投资后不再套用整车进口税表。测算与勾选情况不写入报告。
+
+表格按事项列出关键条件及原文链接，表末统一提示需要核对的内容。原始版本使用简明要点，资料修订后显示对应版本的摘要。待复核内容单独标记，原审核状态保持不变，也不会作为标准模式的报告依据。
 
 | 操作 | 页面应显示什么 | 能帮助用户做什么 |
 | --- | --- | --- |
@@ -46,7 +50,7 @@
 
 | 需要核对的内容 | 对应实现 |
 | --- | --- |
-| 筛查、政策要点及历史税表 | [筛查规则](../04_Backend/app/screening.py)、[政策笔记](../04_Backend/app/policy_notes.py)、[接口](../04_Backend/app/main.py)、[准入页面](../05_Frontend/src/ProductScreen.vue) |
+| 筛查、政策要点及历史税表 | [筛查规则](../04_Backend/app/screening.py)、[政策笔记](../04_Backend/app/policy_notes.py)、[接口](../04_Backend/app/main.py)、[准入页面](../05_Frontend/src/ProductScreen.vue)、[情景测算与材料清单](../05_Frontend/src/AccessPlan.vue) |
 | 问答与资料范围 | [问答工具](../04_Backend/app/qa_tools.py)、[资料准入](../04_Backend/app/admission.py)、[研究助手](../05_Frontend/src/EvidenceQA.vue) |
 | 采集、审核和更新 | [官网发现](../04_Backend/app/discovery_service.py)、[论文审核](../04_Backend/app/academic_review.py)、[统计冲突检查](../04_Backend/app/statistics_agent.py)、[调度](../04_Backend/scripts/run_updates.py)、[关税重试](../04_Backend/app/tariff_collect.py) |
 | 复现与回归 | [环境配置](../README.md)、[商品筛查测试](../04_Backend/tests/test_product_screening.py)、[跨市场问答测试](../04_Backend/tests/test_qa_optional_market.py)、[浏览器流程](../05_Frontend/tests/integration.cjs) |
