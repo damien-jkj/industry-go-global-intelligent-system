@@ -6,6 +6,7 @@ import {backendMode} from './api'
 import {rows,rank,years,measure,insight,money,percent,baseline,signal} from './trade'
 defineEmits(['brands'])
 const w=inject('workspace')
+const analysis=ref('横向')
 const direction=ref('')
 function restore(){
  if(!w.focus)return
@@ -44,7 +45,8 @@ function csv(){
 </script>
 <template>
 <section class="trade">
- <header><div><small>UN COMTRADE　 /　 HS 870380</small><h1>全球纯电乘用车进口需求</h1></div><div class="tools"><button @click="$emit('brands')">品牌注册量 · 英国与马来西亚</button><button @click="csv">导出筛选结果 ↓</button></div></header>
+ <header><div><small>UN COMTRADE　 /　 HS 870380</small><h1>横向与纵向可视化分析</h1></div><div class="tools"><button @click="$emit('brands')">全球品牌与车型</button><button @click="csv">导出筛选结果 ↓</button></div></header>
+ <nav class="analysis-switch" aria-label="分析视角"><button v-for="mode in ['横向','纵向']" :key="mode" :aria-pressed="analysis===mode" @click="analysis=mode">{{mode==='横向'?'横向 · 市场对比':'纵向 · 历年趋势'}}</button></nav>
  <div class="tools">
  <select v-model="year" aria-label="年份"><option v-for="y in [...years].reverse()" :value="y">{{y}} 年</option></select>
  <select v-model="region" aria-label="大洲"><option value="">全部地区</option><option v-for="a in areas">{{a}}</option></select>
@@ -54,7 +56,7 @@ function csv(){
  <input type="search" v-model="search" aria-label="查找市场" placeholder="市场名称或 ISO 代码">
  </div>
  <p class="meta">当前范围 {{scope.length}} 个市场　·　{{sorted.length}} 个可比较{{labels[metric]}}　·　{{missing.length}} 个缺少可比数据</p>
- <div v-if="scope.length" class="trade-overview">
+ <template v-if="analysis==='横向'"><div v-if="scope.length" class="trade-overview">
  <div class="map">
  <header><h2>{{labels[metric]}}分布</h2><small>圆点越大，排名越靠前</small></header>
  <svg viewBox="0 0 360 148" aria-label="全球市场分布示意">
@@ -74,8 +76,9 @@ function csv(){
   <button @click="w.ask('请分析'+current.name+'的纯电乘用车市场，重点关注进口趋势与风险')">让 AI 分析{{current.name}}</button>
  </div>
  <TradeDetail v-if="backendMode&&scope.length" :code="current.code" :year="year"/>
- <article v-if="scope.length">
- <header><h2>市场排名</h2><small>点击市场查看详情，勾选最多 5 个市场比较</small></header>
+ <p v-if="!scope.length">当前筛选没有匹配市场。</p></template>
+ <template v-else><article v-if="scope.length">
+ <header><h2>选择趋势对比市场</h2><small>按所选年度排序，最多勾选 5 个市场</small></header>
  <div class="scroll"><table><thead><tr><th>对比</th><th>市场</th><th v-for="(label,k) in labels"><button :class="{active:metric===k}" @click="metric=k">{{label}}{{metric===k?' ↓':''}}</button></th></tr></thead>
  <tbody><tr v-for="(r,i) in entries" :key="r.code" :class="{chosen:selected===r.code}"><td><input type="checkbox" :aria-label="'对比'+r.name" :disabled="basket.length>=5&&!basket.includes(r.code)" :checked="basket.includes(r.code)" @change="toggle(r.code)"></td><td><button @click="selected=r.code">{{r[metric]==null?'—':page*10+i+1}}　{{r.name}}</button></td><td v-for="(_,k) in labels" :class="{active:metric===k}">{{fmt(k,r[k])}}</td></tr></tbody></table></div>
  <div class="pages"><button :disabled="!page" @click="page--">上一页</button>{{page+1}} / {{Math.ceil(scope.length/10)}}<button :disabled="(page+1)*10>=scope.length" @click="page++">下一页</button></div>
@@ -89,10 +92,12 @@ function csv(){
  <text v-for="(y,i) in timeline" :x="tx(i)" y="195" text-anchor="middle">{{y}}</text>
  <g v-for="(line,j) in trend" :stroke="colors[j]" :fill="colors[j]"><template v-for="(v,i) in line"><g v-if="v!=null"><line v-if="i&&line[i-1]!=null" :x1="tx(i-1)" :x2="tx(i)" :y1="ty(line[i-1])" :y2="ty(v)" stroke-width="2"/><circle :cx="tx(i)" :cy="ty(v)" r="3.6"><title>{{picks[j].name}} {{timeline[i]}} · {{fmt(metric,v)}}</title></circle></g></template></g></svg></div>
  </article>
+ </template>
  <footer><a href="https://comtradeplus.un.org/" target="_blank" rel="noopener">联合国商品贸易数据库 ↗</a>　2017–2025 年进口方报告，按当年美元计，不含中国内地作为进口市场。中国来源占比 = 自中国进口额 ÷ 全球来源进口额。占比变化与增量均对比上年，复合增速按三年间隔计算。进口额受价格、汇率及转口影响，不能等同于终端销量或中国品牌份额。底图为 Natural Earth 示意。</footer>
 </section>
 </template>
 <style scoped>
+.analysis-switch{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 16px}.analysis-switch button[aria-pressed="true"]{background:#086675;color:white;border-color:#086675}
 .trade{color:#183445;font-size:14px;font-variant-numeric:tabular-nums;min-width:0;container-type:inline-size}
 header,.tools,.pages{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;height:auto;padding:0;border:0}
 .trade>header{margin-bottom:20px}.meta{margin:14px 0 20px}.tools>*{min-width:0}.tools input{flex:1 1 170px}

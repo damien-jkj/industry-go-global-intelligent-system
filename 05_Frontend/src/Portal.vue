@@ -15,7 +15,7 @@ import ReportWorkspace from './ReportWorkspace.vue'
 const user=ref(null),account=ref(''),password=ref(''),error=ref(''),tab=ref('业务工作台'),show=ref(false)
 const accounts=[{account:'enterprise',password:'Demo123!',role:'企业用户',name:'企业探索空间'},{account:'analyst',password:'Demo123!',role:'研究分析员',name:'产业研究空间'},{account:'admin',password:'Demo123!',role:'管理员',name:'平台管理空间'}]
 const navigation=computed(()=>[
-  ['工作空间',[['业务工作台','首页',House],['决策实验室','全球市场洞察',Globe],['评估','市场机会评估',ChartNoAxesCombined],['AI 智能问答','AI 研究助手',MessagesSquare],['出海分析报告','我的研究报告',FileText]]],
+  ['工作空间',[['业务工作台','首页',House],['决策实验室','横向与纵向分析',Globe],['评估','市场机会评估',ChartNoAxesCombined],['AI 智能问答','AI 研究助手',MessagesSquare],['出海分析报告','我的研究报告',FileText]]],
   ['资料管理',[...(user.value?.role==='企业用户'?[]:[['资料审核','数据质量与审核',ClipboardCheck]]),
     ...(user.value?.role==='管理员'?[['协作','智能体协作',Workflow],['质量','数据中心',ChartNoAxesCombined],['资料更新中心','数据采集任务',Database],['账号与角色','账号与角色',Users]]:[])]],
 ].filter(([,items])=>items.length))
@@ -30,7 +30,7 @@ function logout(){if(backendMode)api.post('/auth/logout').catch(()=>{}).finally(
 
 </script>
 <template>
-<div v-if="!user" class="login-screen"><section class="login-story"><div class="login-brand">远航<span>™</span></div><p class="eyebrow">GO GLOBAL, WITH CONFIDENCE.</p><h1>发现新市场。<br>连接新可能。</h1><p>全球纯电乘用车进口分析、市场筛选与研究报告，<br>在同一个工作空间展开。</p><div class="login-orbit">◎ <span>GLOBAL TRADE · HS 870380</span></div><small>第 1 组 · 产业出海智能服务系统 / 中期原型</small></section><section class="login-form"><span class="prototype">{{backendMode?'服务端账号登录 · 会话有效期 1 小时':'本地演示 · 不提供真实身份认证'}}</span><h2>欢迎回到远航</h2><p>登录你的产业出海工作空间</p><form @submit.prevent="login"><label for="account">账号</label><input id="account" v-model="account" autocomplete="username" required placeholder="请输入账号"><label for="password">密码</label><div class="password-field"><input id="password" v-model="password" :type="show?'text':'password'" autocomplete="current-password" required placeholder="请输入密码"><button type="button" @click="show=!show">{{show?'隐藏':'显示'}}</button></div><p v-if="error" role="alert" class="login-error">{{error}}</p><button class="primary login-submit">登录工作空间 →</button></form><div class="demo-accounts"><details><summary style="cursor:pointer">使用演示账号</summary><p>统一密码：Demo123!</p><button v-for="a in accounts" @click="account=a.account;password=a.password;error=''">{{a.role}} <code>{{a.account}}</code><span>填入 →</span></button></details></div><small>角色由演示账号确定。正式角色须由服务器验证并返回，不能由用户自行指定。</small></section></div>
+<div v-if="!user" class="login-screen"><section class="login-story"><div class="login-brand">远航<span>™</span></div><p class="eyebrow">GO GLOBAL, WITH CONFIDENCE.</p><h1>发现新市场。<br>连接新可能。</h1><p>全球纯电乘用车进口分析、市场筛选与研究报告，<br>在同一个工作空间展开。</p><div class="login-orbit">◎ <span>GLOBAL TRADE · HS 870380</span></div><small>第 1 组 · 产业出海智能服务系统 / 终期演示</small></section><section class="login-form"><span class="prototype">{{backendMode?'服务端账号登录 · 会话有效期 1 小时':'本地演示 · 不提供真实身份认证'}}</span><h2>欢迎回到远航</h2><p>登录你的产业出海工作空间</p><form @submit.prevent="login"><label for="account">账号</label><input id="account" v-model="account" autocomplete="username" required placeholder="请输入账号"><label for="password">密码</label><div class="password-field"><input id="password" v-model="password" :type="show?'text':'password'" autocomplete="current-password" required placeholder="请输入密码"><button type="button" @click="show=!show">{{show?'隐藏':'显示'}}</button></div><p v-if="error" role="alert" class="login-error">{{error}}</p><button class="primary login-submit">登录工作空间 →</button></form><div class="demo-accounts"><details><summary style="cursor:pointer">使用演示账号</summary><p>统一密码：Demo123!</p><button v-for="a in accounts" @click="account=a.account;password=a.password;error=''">{{a.role}} <code>{{a.account}}</code><span>填入 →</span></button></details></div><small>角色由演示账号确定。正式角色须由服务器验证并返回，不能由用户自行指定。</small></section></div>
 <div v-else class="voyage-layout">
   <aside class="voyage-sidebar">
     <button class="voyage-brand" @click="navigate('业务工作台')"><span>远航</span><i aria-hidden="true"></i></button>
@@ -53,18 +53,18 @@ function logout(){if(backendMode)api.post('/auth/logout').catch(()=>{}).finally(
       <section class="voyage-intro">
        <p>全球纯电乘用车进口研究　 /　 HS 870380</p>
        <h1>下一站，去哪个市场？</h1>
-       <form @submit.prevent="w.ask(w.question.trim()||'推荐 5 个欧洲市场，比较进口规模、增长潜力和中国供应基础')">
+       <form @submit.prevent="w.assess({question:w.question.trim()||'推荐 5 个欧洲市场'})">
         <input v-model="w.question" maxlength="500" aria-label="研究问题" placeholder="推荐 5 个欧洲市场，比较进口规模、增长潜力和中国供应基础">
-        <button>交给 AI 研究 →</button>
+        <button>筛选市场 →</button>
        </form>
-       <small>进入助手后确认发送。模型调用可能产生费用。</small>
+       <small>先核对筛选条件与排名，再选择 AI 解读或直接生成报告。默认使用本地算法。</small>
       </section>
-      <p v-if="w.data" class="numbers">{{Object.keys(w.data.markets).length}} 个市场　 /　 {{w.data.count.toLocaleString()}} 条贸易记录　 /　 2017–2025　 ·　 {{w.data.source}}</p>
+      <p v-if="w.data" class="numbers">{{Object.keys(w.data.markets).length}} 个市场　 /　 {{w.data.count.toLocaleString()}} 条贸易记录　 /　 年度 2017–2025　 ·　 {{w.data.source}}</p>
       <p v-if="w.problem">{{w.problem}}</p>
       <div class="voyage-actions">
-       <button @click="navigate('决策实验室')"><Globe/><strong>浏览进口地图</strong><span>看规模、来源和月度变化</span></button>
-       <button @click="navigate('评估')"><ChartNoAxesCombined/><strong>筛选潜力市场</strong><span>比较机会得分和排名稳定性</span></button>
-       <button @click="navigate('出海分析报告')"><FileText/><strong>整理研究报告</strong><span>编辑、保存版本与导出</span></button>
+       <button @click="navigate('决策实验室')"><Globe/><strong>01　了解市场</strong><span>从地图查看进口规模与来源，带入筛选条件</span></button>
+       <button @click="navigate('评估')"><ChartNoAxesCombined/><strong>02　比较候选</strong><span>核对排名、偏好敏感性和本地模型预测</span></button>
+       <button @click="w.note||w.library.length?navigate('出海分析报告'):w.study?w.draft(w.study):navigate('评估')"><FileText/><strong>03　形成报告</strong><span>{{w.note?'继续编辑本次报告':w.library.length?'查看历史版本与导出':w.study?'从本次评估生成报告':'先完成评估，再保存或导出报告'}}</span></button>
       </div>
       <section v-if="w.library.length" class="recent"><h2>最近保存</h2><button v-for="r in w.library.slice(0,5)" :key="r.id" @click="w.open(r.id)">{{r.title}}　·　{{new Date(r.created*1000).toLocaleDateString()}} ↗</button></section>
     </main>

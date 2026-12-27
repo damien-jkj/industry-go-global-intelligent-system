@@ -15,7 +15,7 @@ const chats=ref([makeChat()]),activeId=ref(chats.value[0].id),request=shallowRef
 const current=computed(()=>chats.value.find(c=>c.id===activeId.value)),busy=computed(()=>!!request.value)
 const errorMessages={MODEL_NOT_CONFIGURED:'模型未配置，请在后端配置密钥并启用模型。',MODEL_TIMEOUT:'回答超时了，可以缩小问题范围后重试。',MODEL_CONNECTION_FAILED:'模型服务连接中断，请检查后端网络或代理。',MODEL_AUTH_FAILED:'模型服务认证失败，请核对后端密钥与权限。',MODEL_RATE_LIMITED:'模型服务限流或额度受限，请稍后重试。',MODEL_CONFIG_INVALID:'模型请求配置有误，请核对模型名称和参数。',MODEL_UPSTREAM_ERROR:'模型服务暂时异常，请稍后重试。',MODEL_OUTPUT_TRUNCATED:'回答超出长度限制，可以缩小范围后重试。',MODEL_RESPONSE_INVALID:'模型返回格式异常，本轮回答未展示。',MODEL_EVIDENCE_INVALID:'回答未通过引用校验，本轮内容未展示。'}
 const localMode=computed(()=>current.value.local==='trade'?'trade':current.value.local==='registration'?'registration':'')
-const examples=computed(()=>localMode.value==='trade'?['全球哪些市场进口额最高？','英国和德国的中国来源占比如何？','2025 年全球进口额增量排名','泰国纯电乘用车进口额同比变化如何？']:localMode.value?['英国哪个品牌贡献了最多增长？','马来西亚比亚迪和特斯拉的注册量与份额如何？','英国 2025 年纯电车型排名','马来西亚市场集中度 HHI 是多少？']:['推荐 5 个欧洲市场，比较进口规模和增长潜力','泰国市场规模有多大，近两年趋势如何？','德国充电网络的覆盖情况如何？','进入英国需要关注哪些税费与认证要求？'])
+const examples=computed(()=>localMode.value==='trade'?['全球哪些市场进口额最高？','英国和德国的中国来源占比如何？','2025 年全球进口额增量排名','泰国纯电乘用车进口额同比变化如何？']:localMode.value?['英国哪个品牌贡献了最多增长？','马来西亚比亚迪和特斯拉的注册量与份额如何？','新加坡 2026 年比亚迪和特斯拉的品牌份额如何？','美国加州 2026 年纯电车型排名']:['推荐 5 个欧洲市场，比较进口规模和增长潜力','泰国市场规模有多大，近两年趋势如何？','德国充电网络的覆盖情况如何？','进入英国需要关注哪些税费与认证要求？'])
 async function check(){try{status.value=(await api.get('/model/status')).data}catch{status.value=null}}
 function scrollBottom(){nextTick(()=>{if(feed.value)feed.value.scrollTo({top:current.value.turns.length?feed.value.scrollHeight:0,behavior:current.value.turns.length?'smooth':'instant'})})}
 function scrollToTurn(id){nextTick(()=>{const el=feed.value?.querySelector(`[data-turn-id="${id}"]`);if(el)feed.value.scrollTo({top:el.getBoundingClientRect().top-feed.value.getBoundingClientRect().top+feed.value.scrollTop-22,behavior:'smooth'})})}
@@ -29,12 +29,12 @@ function callLabel([plan,analysis]){
  const mode=analysis.thinking_confirmed?'已确认思考模式':analysis.thinking_requested?'已请求思考，接口未确认':'接口未确认思考'
  return analysis.model+' · 需求解析与市场解读已完成 · '+mode
 }
-function answerText(result){return [result.assessment?.conclusion,result.assessment?.rationale,...(result.assessment?.limitations||[]),...(result.recommendations||[]).map(i=>i.text+'：'+i.rationale),result.general_advice,...(result.direct_answers||[]).map(i=>i.text),...(result.analogies||[]).map(i=>i.text),...(result.gaps||[])].filter(Boolean).join('\n\n')}
+function answerText(result){return [result.assessment?.conclusion,...(result.question_answers||[]).map(a=>a.question+"\n"+a.text),result.assessment?.rationale,...(result.assessment?.limitations||[]),...(result.recommendations||[]).map(i=>i.text+'：'+i.rationale),result.general_advice,...(result.direct_answers||[]).map(i=>i.text),...(result.analogies||[]).map(i=>i.text),...(result.gaps||[])].filter(Boolean).join('\n\n')}
 function historyBefore(chat,index){return chat.turns.slice(0,index).filter(t=>t.state==='done').slice(-3).flatMap(t=>[{role:'user',content:t.question.slice(0,2000)},{role:'assistant',content:answerText(t.result).slice(0,2000)||'本轮没有足够依据形成结论。'}])}
 async function run(chat,turn,index){
  const active={controller:new AbortController(),chat,turn};request.value=active;turn.state='pending';turn.error='';scrollBottom()
  try{
-  if(!turn.local&&(turn.study||/(推荐|筛选|选出|优先调研)/.test(turn.question)&&/市场|国家/.test(turn.question))){
+  if(!turn.local&&(turn.study||/(推荐|筛选|选出|优先调研|优先进入|值得进入)/.test(turn.question)&&/市场|国家/.test(turn.question))){
    const run_id=uid()
    const signal=active.controller.signal
    turn.phase='正在提交研究需求'
@@ -67,7 +67,6 @@ async function run(chat,turn,index){
    const {registrationAnswer}=await import('./registrationAnswer')
    if(request.value!==active)return
    const prior=chat.turns[index-1]
-   if(!['英国','马来西亚'].includes(turn.country)){turn.state='error';turn.error='注册数据支持英国和马来西亚，请在问题中写明其中一个市场。';return}
    turn.result=registrationAnswer(turn.country,turn.question,prior?.state==='done'?prior.result?.registration:undefined)
    turn.state='done'
    return
@@ -101,7 +100,14 @@ onActivated(()=>{
 function writeReport(turn){
  const result=turn.result
  const sources=(result.evidence||[]).map(x=>[x.title,safeUrl(x.url)].filter(Boolean).join(' ')).join('\n')
- w.draft(result.study,[turn.question,answerText(result),sources].join('\n\n'),turn.question.slice(0,65))
+ const source=turn.study&&turn.study.version===result.study?.version?turn.study:result.study
+ const a=result.assessment||{}
+ const action=result.recommendations?.[0]
+ const draft=[a.conclusion&&'## 初步判断\n'+a.conclusion,
+   action&&'## 优先核查\n'+action.text+(action.rationale?'\n'+action.rationale:''),
+   (a.limitations?.length||result.gaps?.length)&&'## 决策边界\n'+[...(a.limitations||[]),...(result.gaps||[])].slice(0,2).join('\n'),
+   sources&&'## 资料来源\n'+sources].filter(Boolean).join('\n\n')
+ w.draft(source,draft||'当前资料不足以形成市场建议。',(source?.plan?.region||turn.country||'目标市场')+'纯电乘用车市场研究')
 }
 onMounted(check);onBeforeUnmount(stop)
 </script>

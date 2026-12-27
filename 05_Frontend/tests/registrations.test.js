@@ -26,3 +26,43 @@ test('official registration snapshots',()=>{
     if(a.ev)assert.ok(Math.abs(a.ranking.reduce((v,r)=>v+r.share,0)-100)<1e-7)
   }
 })
+test('historical EEA series are isolated and reconcile',()=>{
+ const archive=JSON.parse(readFileSync(new URL('../src/registrationHistory.json',import.meta.url)))
+ assert.equal(Object.keys(archive).length,29)
+ let sum=0
+ for(const [code,{series}] of Object.entries(archive)){
+  assert.ok(!data[code])
+  for(const year of Object.keys(series)){
+   const r=compare(series,year)
+   assert.ok(+year>=2012&&+year<=2019&&r.ev>0&&r.ev<=r.total)
+   assert.ok(Math.abs(r.ranking.reduce((n,b)=>n+b.share,0)-100)<1e-6)
+   sum+=r.ev
+  }
+ }
+ assert.equal(sum,691501)
+})
+test('2026 partial periods remain distinct by geography and measure',()=>{
+ const d=JSON.parse(readFileSync(new URL('../src/recentBrands.json',import.meta.url)))
+ const sg=summarize([[d.SGP.total,d.SGP.rows]])
+ assert.equal(sg.ev,31305)
+ assert.equal(sg.total,49717)
+ assert.equal(sg.ranking[0].n,11024)
+ assert.ok(sg.models.every(x=>!x.model))
+ const ca=summarize([[0,d['US-CA'].rows]])
+ assert.equal(ca.ev,202362)
+ assert.equal(ca.penetration,null)
+ assert.equal(d['US-CA'].unit,'销量')
+})
+test('published BEV detail reconciles with its own denominator',()=>{
+ const markets=JSON.parse(readFileSync(new URL('../src/brandCoverage.json',import.meta.url)))
+ assert.equal(Object.keys(markets).length,21)
+ for(const {series} of Object.values(markets)){
+  assert.ok(Object.keys(series).some(p=>p.startsWith('2026')))
+  for(const {rows,total,source} of Object.values(series)){
+   assert.ok(source && rows.every(([b,m,n])=>b&&b!=='other'&&Number.isInteger(n)&&n>0))
+   assert.ok(rows.reduce((s,r)=>s+r[2],0)<=total)
+  }
+ }
+ assert.equal(markets.BR.series['2026-11'].total,22561)
+ assert.equal(markets.TH.series['2026'].total,199992)
+})
