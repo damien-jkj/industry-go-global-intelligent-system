@@ -99,7 +99,8 @@ def test_scenario_is_explicit_assumption_and_requires_matching_scope():
 
 def test_ai_uses_scan_evidence_and_respects_review_filter(monkeypatch):
     calls=[]
-    def fake(body,rows):
+    def fake(body,rows, *, require_target_evidence):
+        assert require_target_evidence
         calls.append(rows)
         return {'evidence':rows[:1],'direct_answers':[],'analogies':[],'gaps':[],'model_used':True}
     monkeypatch.setattr('app.qa_service.answer_question',fake)
@@ -110,3 +111,58 @@ def test_ai_uses_scan_evidence_and_respects_review_filter(monkeypatch):
     assert result.status_code==200 and calls[-1]
     assert all(r['country']=='泰国' or '泰国' in r.get('applicableCountries',[]) for r in calls[-1])
     assert result.json()['source_versions']
+
+
+@pytest.mark.parametrize('mode,code', [
+    ('explore', 'NO_SCAN_EVIDENCE'),
+    ('standard', 'NO_STANDARD_EVIDENCE'),
+    ('strict', 'NO_REVIEWED_EVIDENCE'),
+])
+def test_analysis_needs_direct_retrieval(monkeypatch, mode, code):
+    monkeypatch.setenv('LLM_ENABLED', '1')
+    monkeypatch.setenv('DEEPSEEK_API_KEY', 'test-only')
+    monkeypatch.setattr('app.qa_service.model_json', lambda *_: pytest.fail('no model expected'))
+    c = client('enterprise')
+    for comparison in ([], [{'id': 'comparison-only'}]):
+        monkeypatch.setattr('app.qa_service.retrieve', lambda *_: ([], comparison))
+        response = c.post('/api/decision/analyze', json={
+            'country': '泰国', 'industry': '新能源汽车', 'review_mode': mode})
+        assert response.status_code == 422
+        assert response.json()['detail']['code'] == code
+
+
+@pytest.mark.parametrize("assisted", [False, True])
+def test_analysis_validates_actual_retrieval_and_versions(monkeypatch, assisted):
+    c = client('enterprise')
+    body = {'country': '泰国', 'industry': '新能源汽车', 'review_mode': 'explore'}
+    monkeypatch.setenv('LLM_ENABLED', '1')
+    monkeypatch.setenv('DEEPSEEK_API_KEY', 'test-only')
+    if assisted:
+        body["strategy"]="assisted"
+        from app.qa_tools import focus_evidence
+        def with_external_offer(*args):
+            records=focus_evidence(*args)
+            return [dict(records[0], id="external-offer"), *records]
+        monkeypatch.setattr("app.qa_tools.focus_evidence",with_external_offer)
+        monkeypatch.setenv("QA_DEEPSEEK_API_KEY", "test-only")
+        monkeypatch.setenv("LLM_ENABLED", "0")
+    captured = []
+
+    def model(messages, *, chat_only=False):
+        assert chat_only == assisted
+        payload = json.loads(messages[-1]['content'])
+        records = payload['target_evidence']
+        assert records and all(r['country'] == '泰国' for r in records)
+        assert all(r['id']!='external-offer' for r in records)
+        captured.append(records[0]['id'])
+        sid = captured[0] if len(captured) == 1 else 'outside-retrieval'
+        return {'direct_answers': [{'text': '依据示例', 'source_ids': [sid]}],
+                'analogies': [], 'gaps': []}
+
+    monkeypatch.setattr('app.qa_service.model_json', model)
+    data = c.post('/api/decision/analyze', json=body).raise_for_status().json()
+    assert data['analysis']['model_used']
+    assert data['source_versions'] == {captured[0]: data['analysis']['evidence'][0].get('version', 1)}
+    invalid = c.post('/api/decision/analyze', json=body)
+    assert invalid.status_code == 502
+    assert invalid.json()['detail']['code'] == 'MODEL_EVIDENCE_INVALID'

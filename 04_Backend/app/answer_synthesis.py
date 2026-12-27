@@ -39,6 +39,6 @@ def validate_analysis(output,target_ids,comparison_ids):
 def readable_answer(assessment,recommendations,facts):
     parts=[]
     if assessment:parts.extend([assessment['conclusion'],assessment['rationale']])
-    parts.extend(r['text']+'：'+r['rationale'] for r in recommendations)
+    parts.extend(r['text'].rstrip('。；：')+'：'+r['rationale'] for r in recommendations)
     parts.extend(r['text'] for r in facts)
     return '\n\n'.join(parts)

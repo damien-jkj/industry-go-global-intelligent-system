@@ -1,0 +1,22 @@
+{
+  "RD-IMPORT-VAT-BASE": {
+    "topic": "进口增值税计税基础",
+    "page_sha256": "32db5b763896f8ec6f6fee8d6f0c145cd454ee052bf036077e5afc9edcdd86d9",
+    "record_sha256": "ba90632720827ca2819644d8315b53d868a55c9aac903760fbe2688d17933edb"
+  },
+  "ID-DJBC-NIB": {
+    "topic": "进口商登记与海关访问权限",
+    "page_sha256": "97d590d08e134c480536b6c868d6ff55b0e32d7bfa26934c2ef64e90246ce38f",
+    "record_sha256": "3f1f0aed1e787470ba1c02a7fc4df141ce4d0320836e73f465b31589ffc3a705"
+  },
+  "ID-DJBC-CIF": {
+    "topic": "进口关税估价基础",
+    "page_sha256": "b7f6fb8ee8e0e00ab5c1482e04ad7074ed9b4670e4a8c96c6e5eaf3d69f76131",
+    "record_sha256": "bc6b2477a6b799ab936e36ce54658265338d4ebe4a4ba76f77144ea066efa086"
+  },
+  "ID-DJBC-PIB": {
+    "topic": "进口申报与税率适用时点",
+    "page_sha256": "030601611b190195e7710a965fce61b70ec983eeef50ef85c675da98bec434fc",
+    "record_sha256": "211be15b29cf75bcc55f7cd0fffe202d3d0d5ce341df96c5015eda098bfc7268"
+  }
+}

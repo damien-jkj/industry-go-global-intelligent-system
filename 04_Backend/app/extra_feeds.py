@@ -12,9 +12,11 @@ CODES=dict(zip(map(int,'764 360 704 458 702 608 116 418 156 392 410 699 524 276 
 CODES.update({356:'IND',250:'FRA',380:'ITA',756:'CHE',840:'USA'})
 
 
-def trade():
+def trade(*, year=None):
     values={}
     for path in sorted((DATA/'comtrade').glob('*.json')):
+        if year is not None and path.stem != year:
+            continue
         for r in json.loads(path.read_text('utf8')):
             code=CODES.get(r['reporterCode'])
             v=r['primaryValue']

@@ -6,6 +6,7 @@ from .scope import in_scope
 from sqlalchemy import select
 
 def import_seed():
+    from .tariff_monitor import seed_observations
     rows=json.loads((Path(__file__).resolve().parents[1]/'data'/'sources.json').read_text(encoding='utf-8-sig'))
     rows=[r for r in rows if in_scope(r)]
     if len({r['id'] for r in rows})!=len(rows):raise ValueError('Duplicate seed IDs')
@@ -14,6 +15,7 @@ def import_seed():
         if e.dialect.name=='mysql':
             # Serialize additive imports across processes, release at transaction end.
             c.exec_driver_sql('SELECT id FROM sources FOR UPDATE').fetchall()
+        seed_observations(c)
         existing=set(c.execute(select(metadata.tables['sources'].c.id)).scalars())
         added=0
         for row in rows:
