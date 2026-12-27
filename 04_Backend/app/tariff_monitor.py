@@ -126,6 +126,23 @@ def acknowledge(key,digest,actor):
     return True
 
 
+def notification_window(country, month=None):
+    """Only project national metadata. A notification never determines a duty."""
+    with engine().connect() as c:
+        row = latest(c, 'wto-idb', True)
+        if not row:
+            return None
+        recent = latest(c, 'wto-idb')
+    years = json.loads(row['body']).get('years', {}).get(country, {})
+    if not years:
+        return None
+    notified = [year for year, flag in years.items() if flag == 'Yes']
+    return dict(latest_year=max(notified, default=None), checked=iso(row['started'])[:10],
+                target_year=month[:4] if month else None,
+                target_flag=years.get(month[:4]) if month else None,
+                stale=recent['status']!='ok' or time.time()-row['started']>30*DAY)
+
+
 def status():
     items=[]
     with db_engine().connect() as c:

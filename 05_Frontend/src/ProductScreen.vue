@@ -91,7 +91,7 @@ async function check(){
  <p v-if="busy" role="status">正在核对商品和适用条件…</p>
  <p v-if="error" role="alert">{{error}}</p>
  <div v-if="result&&!changed">
-  <AccessPlan v-if="scan.review_mode==='standard'" :country="country" :form="form" :documents="directory" :schedule="result.reference_schedule"/>
+  <AccessPlan v-if="scan.review_mode==='standard'" :country="country" :form="form" :documents="directory" :schedule="result.reference_schedule" :coverage="result.wto_coverage"/>
   <section v-else class="check-plan">
    <h3>{{investment?'投资前先核对什么？':'报价前先核对什么？'}}</h3>
    <p class="boundary">{{investment?result.boundary:result.vehicle_brief?.decision || guidance}}</p>
@@ -113,7 +113,7 @@ async function check(){
    </table>
    <details v-if="result.reference_schedule">
     <summary>查看 2022 年历史税表对照</summary>
-    <TariffHistory :entry="result.reference_schedule"/>
+    <TariffHistory hide-verification :entry="result.reference_schedule"/>
    </details>
    <p class="scope">{{reminder}}</p>
   </section>

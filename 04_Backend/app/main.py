@@ -9,6 +9,7 @@ from .screening import ScreeningRequest, screen_product
 from .store import read_sources,current_user
 from .routes import router
 from .update_routes import router as update_router
+from .tariff_monitor import notification_window
 from .tariff_routes import router as tariff_router
 from .discovery_routes import router as discovery_router
 from .academic_routes import router as academic_router
@@ -51,6 +52,7 @@ def screen(request: ScreeningRequest,user=Depends(current_user),directory:bool=F
         result['has_historical_schedule'] = bool(lookup.get('tariff_history'))
         if result['has_historical_schedule']:
             result['reference_schedule'] = lookup['tariff_history']
+            result['wto_coverage'] = notification_window(request.country, request.import_month)
         shown = {item['source_id'] for item in result['process_guides'] + result['matched']}
         by_id = {r['id']:r for r in lookup['evidence']}
         result['directory'] = [

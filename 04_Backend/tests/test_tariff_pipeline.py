@@ -169,3 +169,18 @@ def test_upload_cli_and_queue_permissions(tmp_path,monkeypatch):
     assert admin.post(BASE+'/th-base/check').status_code==202
     assert admin.post(BASE+'/th-base/check').status_code==409
     assert next(x for x in tm.status()['items'] if x['key']=='th-base')['priority']=='unread'
+
+
+def test_notification_window_is_scoped_and_does_not_supply_rates():
+    session('enterprise')
+    import time
+    now = time.time()
+    tm.record('wto-idb',dict(status='ok', **tc.coverage(CSV)),now)
+    th = tm.notification_window('泰国','2024-04')
+    assert th['target_flag']=='Yes' and th['latest_year']=='2024'
+    assert 'rates' not in th and not th['stale']
+    assert tm.notification_window('泰国','2027-03')['target_flag'] is None
+    other = tm.notification_window('印度尼西亚','2024-08')
+    assert other['target_flag']=='N/A' and other['latest_year'] is None
+    tm.record('wto-idb',dict(status='failed'),now+1)
+    assert tm.notification_window('泰国')['stale']

@@ -1,7 +1,7 @@
 <script setup>
 import RateVerification from './RateVerification.vue'
 import OriginEstimate from './OriginEstimate.vue'
-defineProps({entry:{type:Object,required:true}})
+defineProps({hideVerification:Boolean,entry:{type:Object,required:true}})
 </script>
 <template>
  <section class="tariff-history" aria-label="历史税表对照">
@@ -17,7 +17,7 @@ defineProps({entry:{type:Object,required:true}})
    </table>
   </div>
   <p>{{entry.interpretation}}</p>
-  <RateVerification v-if="entry.verification" :guide="entry.verification"/>
+  <RateVerification v-if="entry.verification&&!hideVerification" :guide="entry.verification"/>
   <p v-if="entry.project_window" class="window"><b>投资项目优惠</b>　{{entry.project_window}}</p>
   <p><b>本批材料</b>　{{entry.origin_hint}}</p>
   <p v-if="entry.filing">{{entry.filing.action}}</p>
