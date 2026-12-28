@@ -43,7 +43,7 @@ TOPICS = (
 EXPAND = (
     (r'卖不卖得动|市场怎么样|行情如何|好卖吗|卖得怎么样|卖得好不好|卖了几辆|卖得如何|卖得多不多|卖出去多少|卖出多少|市场有多大|销售情况|卖得好吗','销量 趋势'),
     (r'路上有多少|在用的车|存量有多大|在用车数量','保有量'),
-    (r'每百辆|占几成|占了多少|新车里.*多少|新车中.*多少','新车占比'),
+    (r'占几成|占了多少|新车里.*多少|新车中.*多少','新车占比'),
     (r'补能设施|充电桩|充电方便|哪里充电|充电点','充电接口'),
     (r'进口了多少钱|进口了多少美元|进口总值','进口额'),
     (r'供不够|供得上|供得过来|还有多少需求没|有多少订单没','供需缺口'),
@@ -179,6 +179,22 @@ def best_record(q,topic,records,exclude=()):
     if not candidates:return None,'未匹配'
     _,primary,r=max(candidates,key=lambda item:(item[0],item[1],item[2]['id']))
     return r,('标题匹配' if primary else '摘要补查')
+
+
+def supporting_documents(q, related, steps):
+    """Apply the direct topic/product gates again to already admitted vector hits.
+
+    The primary lookup chooses one record per topic. Another record may cover
+    a different condition (e.g. the original incentive tiers vs. a later notice).
+    Similarity alone never resolves a missing topic or a product mismatch.
+    """
+    topics=topics_for(q)
+    matched={step['topic'] for step in steps if step.get('source_id')}
+    for row in related:
+        if row.get('observations') or row.get('research'):
+            continue
+        if any(t.name in matched and best_record(q,t,[row])[0] for t in topics):
+            yield row
 
 
 def research(q,records,country,mode):

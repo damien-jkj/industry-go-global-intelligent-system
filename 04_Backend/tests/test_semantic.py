@@ -1,8 +1,9 @@
+import json
 from unittest.mock import patch
 import pytest
 from app import semantic
 from app.routes import Question
-from app.qa_tools import quick_answer
+from app.qa_tools import assist, quick_answer
 
 
 def record(sid,country='泰国',status='已人工复核'):
@@ -78,3 +79,83 @@ def test_exact_hs_suffix_is_not_inferred_from_broader_code():
     rows.append(dict(record('b'),summary='税则列出 87038098'))
     result=quick_answer(q,rows)
     assert [r['id'] for r in result['evidence']]==['b'] and not result['related']
+
+
+def test_share_intent_needs_an_unambiguous_margin(monkeypatch):
+    monkeypatch.setattr(semantic,'installed',lambda:True)
+    question='新车里面电车多不多？'
+    with patch.object(semantic,'encoder') as get:
+        get.return_value.scores.return_value=[0.8,0.75,0.78,0.79,0.6,0.5,0.6]
+        assert not semantic.suggests_sales_share(question)
+        get.return_value.scores.return_value=[0.8,0.75,0.78,0.7,0.6,0.5,0.6]
+        assert semantic.suggests_sales_share(question)
+        assert not semantic.suggests_sales_share('泰国新车里电动车故障率高吗？')
+        get.return_value.scores.side_effect=RuntimeError()
+        assert not semantic.suggests_sales_share(question)
+
+
+POLICY_QUESTION=Question(country='泰国',industry='新能源汽车',question='电池大小影响购车补助金额吗',
+                         review_mode='explore',strategy='assisted',semantic=True)
+ANNOUNCEMENT=dict(record('update'),kind='政策公告',title='EV3.5 补贴激励后续调整',
+                  summary='补贴拨付与本地生产计划有关。')
+SCHEDULE=dict(record('table',status='待人工复核'),kind='政策公告',title='按电池容量划分的补贴原表',
+              summary='至少 50 kWh 补贴 50,000 泰铢；10 至小于 50 kWh 补贴 25,000 泰铢。')
+
+
+@pytest.fixture
+def hybrid(monkeypatch):
+    monkeypatch.setenv('QA_DEEPSEEK_API_KEY','synthetic')
+    monkeypatch.setattr(semantic,'installed',lambda:True)
+    monkeypatch.setattr(semantic,'candidates',lambda q,items:items)
+    return [ANNOUNCEMENT,SCHEDULE,record('other'),
+            dict(SCHEDULE,id='research',kind='学术研究与行业调查',research={'type':'摘要'}),
+            dict(SCHEDULE,id='abroad',country='印度尼西亚'),
+            dict(SCHEDULE,id='wrong-scope',applicableCountries=['印度尼西亚'])]
+
+
+def test_semantic_policy_evidence_only_when_scoped_relevant_and_cited(hybrid):
+    response=dict(direct_answers=[dict(text='10 kWh 至低于 50 kWh 为 2.5 万泰铢。',source_ids=['table'])],
+                  analogies=[],gaps=[])
+    with patch('app.qa_service.model_json',return_value=response) as model:
+        result=assist(POLICY_QUESTION,hybrid)
+    payload=json.loads(model.call_args.args[0][1]['content'])
+    assert [s['id'] for s in payload['target_evidence']]==['update','table']
+    assert payload['semantic_source_ids']==['table'] and result['model_used']
+    assert [s['id'] for s in result['evidence']]==['update','table']
+    assert result['unreviewed_source_ids']==['table']
+    assert {s['id'] for s in result['related']}=={'other','research'}
+    assert result['query_preprocessing']['retrieval_steps'][-1]['stage']=='语义补查'
+
+
+@pytest.mark.parametrize('source,claim,accepted',[
+    ('update','补贴拨付与本地生产计划有关。',True),
+    ('other','引用了主题不匹配的资料。',False),
+    ('update','每辆 50,000 泰铢。',False),
+    ('table','按 50 kWh 发放 75,000 泰铢。',False),
+])
+def test_uncited_or_invalid_supplement_remains_further_reading(hybrid,source,claim,accepted):
+    response=dict(direct_answers=[dict(text=claim,source_ids=[source])],analogies=[],gaps=[])
+    with patch('app.qa_service.model_json',return_value=response):
+        result=assist(POLICY_QUESTION,hybrid)
+    assert result['model_used'] is accepted
+    assert [s['id'] for s in result['evidence']]==['update']
+    assert 'table' in [s['id'] for s in result['related']]
+    assert not result['unreviewed_source_ids']
+
+
+@pytest.mark.parametrize('settings',[dict(semantic=False),dict(review_mode='strict'),
+                                     dict(review_mode='standard'),dict(include_pending=False)])
+def test_model_cannot_cite_out_of_scope_vector_record(hybrid,settings):
+    response=dict(direct_answers=[dict(text='每辆 50,000 泰铢。',source_ids=['table'])],analogies=[],gaps=[])
+    with patch('app.qa_service.model_json',return_value=response) as model:
+        result=assist(POLICY_QUESTION.model_copy(update=settings),hybrid)
+    payload=json.loads(model.call_args.args[0][1]['content'])
+    assert [s['id'] for s in payload['target_evidence']]==['update']
+    assert not result['model_used'] and '50,000' not in result['answer']
+
+
+def test_semantic_search_cannot_bypass_product_or_hs_constraints(hybrid):
+    with patch('app.qa_service.model_json',side_effect=AssertionError):
+        for q in ('二手车补助金额','HS 8703.80.98 的补贴条件'):
+            result=assist(POLICY_QUESTION.model_copy(update=dict(question=q)),hybrid)
+            assert not result['evidence']

@@ -69,6 +69,26 @@ def encoder():
     return MiniLM()
 
 
+def suggests_sales_share(query):
+    """Disambiguate an implicit new-car mix from volumes. Never select a value."""
+    if not re.search(r'新车(?:市场)?(?:里|中|当中|里面|之中)',query) or not re.search(r'电动|新能源|电车',query):
+        return False
+    if re.search(r'\d{6,}|二手|摩托|零部件|货车|保值|售价|价格|补贴|品牌|充电|成本|故障|质量',query):
+        return False
+    # Compare the meaning to both metrics. Do not infer an indicator on a close match.
+    share=['新车里电动车占多大比例？','卖出的新车中，有多少是电动汽车？','新车当中电动车多不多？']
+    other=['电动汽车一年卖了多少辆？','卖出多少辆新车？','电动车的新车销量是多少？','电动汽车保有量是多少？']
+    try:
+        if not installed():return False
+        with LOCK:
+            scores=encoder().scores(query,share+other)
+        best=max(scores[:len(share)])
+        return best>=0.72 and best>=max(scores[len(share):])+0.06
+    except Exception as exc:
+        LOG.warning('Metric disambiguation unavailable: %s',type(exc).__name__)
+        return False
+
+
 def terms(text):
     text=text.casefold()
     words=set(re.findall(r'[a-z0-9]{3,}',text))

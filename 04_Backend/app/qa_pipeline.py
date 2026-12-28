@@ -1,6 +1,7 @@
 """Freeze lookup results before synthesis. Never pass the entire annual series."""
 import re
 from dataclasses import dataclass
+from decimal import Decimal
 from .market_measures import series
 
 
@@ -20,22 +21,33 @@ def common_period(metrics, requested):
     return [end-1, end] if end else []
 
 
+def policy_quantities(text):
+    """Compare explicit amounts, rates and capacities, including ranges sharing a unit."""
+    text=re.sub(r'(?<=\d),(?=\d{3})','',text.lower().replace('％','%').replace('千瓦时','kwh'))
+    pattern=(r'(?:(\d+(?:\.\d+)?)\s*(?:至|到|[-~—～])\s*(?:低于|小于|不满)?\s*)?'
+             r'(\d+(?:\.\d+)?)\s*([万亿]?)\s*(泰铢|美元|印尼盾|人民币|kwh|个百分点|%)')
+    return {(Decimal(value)*{'':1,'万':10000,'亿':100000000}[scale],unit)
+            for low,high,scale,unit in re.findall(pattern,text) for value in (low,high) if value}
+
+
 @dataclass(frozen=True)
 class EvidenceBundle:
     records: tuple
     annual: tuple
     missing: tuple
     annual_only: bool
+    semantic_ids: tuple = ()
 
     @classmethod
-    def from_lookup(cls, result, body):
-        records = tuple(result['evidence'])
+    def from_lookup(cls, result, body, supplemental=()):
+        records = tuple(result['evidence']) + tuple(supplemental)
         if any(r['country'] != body.country or r['industry'] != body.industry for r in records):
             raise ValueError('unexpected market')
         facts = tuple(i for i in result['direct_answers'] if i.get('measurement'))
         missing = tuple(step['topic'] for step in result['query_preprocessing']['retrieval_steps']
                         if step['stage']=='未匹配')
-        return cls(records, facts, missing, bool(facts) and len(facts)==len(result['direct_answers']))
+        return cls(records, facts, missing, bool(facts) and len(facts)==len(result['direct_answers']),
+                   tuple(r['id'] for r in supplemental))
 
     def model_rows(self, serialize):
         numeric = {sid for fact in self.annual for sid in fact['source_ids']}
@@ -46,6 +58,16 @@ class EvidenceBundle:
                 yield serialize(row)
 
     def check(self, response):
+        if self.semantic_ids:
+            # A relevant second source does not license numbers from an uncited source.
+            quantities={r['id']:policy_quantities(r['title']+' '+r['summary'][:3000]) for r in self.records}
+            for item in [*response['direct_answers'],response.get('assessment'),
+                         *response['recommendations'],*response['tips']]:
+                if not item or not item.get('source_ids'):
+                    continue
+                text=' '.join(item.get(field,'') for field in ('text','conclusion','rationale'))
+                if policy_quantities(text).difference(*(quantities[sid] for sid in item['source_ids'])):
+                    raise ValueError('unsupported policy quantity')
         if not self.annual_only:
             return
         facts = {r['id']:[] for r in self.records}
@@ -71,7 +93,7 @@ class EvidenceBundle:
                 if len(dates)!=1 or re.search('较|相比|对比|相较|比起|上年|去年|前一年|从|至|升至|降至',clause):
                     continue
                 year=int(next(iter(dates)))
-                pairs=[v['amount'] for item in self.annual if set(item['source_ids']) & set(ids)
+                pairs=[v['amount']+' '+v.get('per_hundred','') for item in self.annual if set(item['source_ids']) & set(ids)
                        for v in item['measurement']['values'] if v['year']==year]
                 changes=[item['measurement']['change'] for item in self.annual
                          if set(item['source_ids']) & set(ids) and item['measurement']['change'].startswith(str(year))]

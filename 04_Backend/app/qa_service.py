@@ -256,11 +256,19 @@ def answer_question(body,rows, *, require_target_evidence=False, bundle=None):
                   conversation_context=history,target_evidence=target,comparison_evidence=[model_record(r) for r in comparison])
         if frozen:
             data['missing_topics']=bundle.missing
+            if bundle.semantic_ids:
+                data['semantic_source_ids']=bundle.semantic_ids
+                prompt+=(' semantic_source_ids 标识同一主题下的补充资料。仅引用文本明确支持的条件，语义相似度本身不构成依据。'
+                         '涉及分档时在结论中列出原方案年份、适用对象、价格门槛和各档金额，保留原单位。'
+                         '将原方案与后续调整分开陈述。后续公告没有提及的条款，必须说明是否变更尚无法确认，'
+                         '所有段落均不得声称条款未变、依然有效或已确定个案资格。')
         if annual:
             data['annual_calculations']=annual
         if frozen and bundle.annual_only:
             from .qa_pipeline import ANNUAL_PROMPT
             instructions=ANNUAL_PROMPT
+            if any(v.get('per_hundred') for item in annual for v in item['measurement']['values']):
+                instructions+=' 使用 per_hundred 原样给出每百辆中的数量和对应的百分比，不将样本数量当成全年销量。'
         else:
             instructions=prompt+TIP_INSTRUCTIONS+CONVERSATION_RULES+SYNTHESIS_INSTRUCTIONS+' Prioritize the requested facts. Use at most 3 direct_answers, 1 analogy, 2 tips and 2 recommendations. For a factual sales query distinguish registrations from sales, cite annual unit sales for the requested years, and omit unrelated analogies and tips. Use exact source_ids copied from the supplied records, not numbered placeholders. Keep all Chinese prose combined within 800 characters; keep JSON compact. Cover supported requested dimensions concisely; put unsupported requests in gaps, not invented answers.'
             data['comparison_basis']='新能源汽车同一主题的行业参考；未验证经济或制度相似性'

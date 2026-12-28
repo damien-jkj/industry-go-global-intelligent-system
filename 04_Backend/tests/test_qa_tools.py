@@ -239,3 +239,39 @@ def test_sales_share_aliases_keep_distinct_metrics(label):
     only=ask('泰国2025年电动乘用车'+label)
     assert [e['id'] for e in only['evidence']]==['share']
     assert '23%' in only['answer']
+
+
+@pytest.mark.parametrize('question',[
+    '每卖出100辆新车，有几辆是电动车？','每卖出一百辆新车，电车有多少辆？',
+    '每售出 100 台新车，其中有几台是电动汽车？','每百辆新车中有多少辆是电动汽车？',
+    '100辆新车里有几辆是电动车？',
+])
+def test_new_vehicle_sample_uses_share_offline(question):
+    r=ask('泰国2025年'+question)
+    assert [s['id'] for s in r['evidence']]==['share']
+    assert '23%' in r['answer'] and '每 100 辆新车中约有 23 辆' in r['answer']
+    assert '138,000' not in r['answer']
+
+
+def test_sample_requires_the_right_denominator_and_retains_separate_sales():
+    assert not ask('每卖出100辆新车要交多少税？')['evidence']
+    assert not ask('每百辆电动车中有几辆是纯电？')['evidence']
+    assert [s['id'] for s in ask('泰国卖出多少辆电动车？')['evidence']]==['th']
+    r=ask('泰国2025年电动车销量是多少？每卖出100辆新车，有几辆是电动车？')
+    assert {s['id'] for s in r['evidence']}=={'share','th'}
+    assert not ask('每卖出100辆新车，有几辆是电动车？',rows=[TH],strategy='assisted')['evidence']
+
+
+@pytest.mark.parametrize('claim,accepted',[
+    ('2025年每100辆新车中约有23辆电动乘用车，占比23%。',True),
+    ('2025年每100辆新车有24辆是电动车。',False),
+    ('2025年销量138,000辆。',False),
+])
+def test_sample_model_and_fallback_share_the_same_data(monkeypatch,claim,accepted):
+    monkeypatch.setenv('QA_DEEPSEEK_API_KEY','synthetic')
+    resp=dict(direct_answers=[dict(text=claim,source_ids=['share'])],analogies=[],gaps=[])
+    with patch('app.qa_service.model_json',return_value=resp) as model:
+        r=ask('2025年泰国每卖出100辆新车，有几辆是电动车？',strategy='assisted')
+    payload=json.loads(model.call_args.args[0][1]['content'])
+    assert [s['id'] for s in payload['target_evidence']]==['share']
+    assert r['model_used'] is accepted and '23%' in r['answer'] and '138,000' not in r['answer']

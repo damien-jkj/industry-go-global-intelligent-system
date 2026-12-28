@@ -8,13 +8,20 @@ from .markets import ISO
 from .qa_pipeline import EvidenceBundle, common_period
 from .qa_guidance import lookup_guide
 from .th_registrations import lookup as registrations
-from .qa_retrieval import MODELS, expanded, topics_for, research, retail, price_request
+from .qa_retrieval import MODELS, expanded, topics_for, research, retail, price_request, supporting_documents
 from .qa_service import GROUPS, conversation_context, prepare_question, retrieve
 
 from .market_measures import SALES, SHARE, STOCK, POINTS, IMPORTS, UNITS, YEAR, series, display
 
 # Match the denominator before looking for a separate sales-volume request.
 SALES_SHARE = r'新车(?:销售量?|销量)?(?:的)?(?:占比|份额|比例)|(?:销售量?|销量)的?(?:占比|份额)|占新车(?:销售量?|销量)?'
+# A sold *sample* is the denominator, not another request for annual sales.
+PER_HUNDRED = re.compile(
+    r'(?:每\s*(?:(?:卖出(?:去)?|卖掉|卖|售出|销售)(?:的)?)?\s*(?:100|一?百)\s*[辆台]\s*新车'
+    r'|(?<!\d)(?:100|一?百)\s*[辆台]\s*新车(?:当中|里面|中|里))')
+SAMPLE_COUNT = re.compile(
+    r'(?:当中|里面|中|里)?[，,\s]*(?:其中)?(?:电(?:动(?:乘用|汽)?)?车|新能源(?:汽)?车)?'
+    r'(?:大约|大概|约)?[有占]?(?:(?:多少|几)\s*[辆台]|多少(?=是))')
 MATCH = {
     SHARE:SALES_SHARE+r'|渗透率|市场份额|市占率|份额',
     STOCK:r'保有量|在用数量',
@@ -28,9 +35,15 @@ REGIONS = sorted(set(ISO.values()),key=len,reverse=True)
 
 
 def intents(q):
-    volume_query = re.sub(SALES_SHARE, ' ', q)
+    sample=PER_HUNDRED.search(q)
+    normalized=q
+    if sample:
+        tail=q[sample.end():]
+        count=SAMPLE_COUNT.match(tail)
+        normalized=q[:sample.start()]+('新车占比'+tail[count.end():] if count else tail)
+    volume_query = re.sub(SALES_SHARE, ' ', normalized)
     return [name for name,pattern in MATCH.items()
-            if re.search(pattern, volume_query if name == SALES else q, re.I)]
+            if re.search(pattern, volume_query if name == SALES else normalized, re.I)]
 
 
 def markets(q):
@@ -98,12 +111,12 @@ def unavailable_breakdown(q):
     return ''
 
 
-def annual_answer(country,metrics,name,years,trend):
+def annual_answer(country,metrics,name,years,trend,*,per_hundred=False):
     data=series(metrics,name)
     if not data:return None,None,f'{country}没有可直接引用的年度{name}。'
     selected=years or [max(data)]
     if trend and len(selected)==1:selected=[selected[0]-1,selected[0]]
-    lines=[];ids=[];values={}
+    lines=[];ids=[];values={};amounts=[]
     for y in selected:
         if y not in data:
             lines.append(f'{y} 年未收录')
@@ -113,7 +126,13 @@ def annual_answer(country,metrics,name,years,trend):
             v,sid=next(iter(data[y].items()))
             values[y]=v
             ids.append(sid)
-            lines.append(f'{y} 年 {display(v,UNITS[name])}')
+            value=dict(year=y,amount=display(v,UNITS[name]))
+            line=f"{y} 年 {value['amount']}"
+            if per_hundred and name==SHARE:
+                value['per_hundred']=f'每 100 辆新车中约有 {display(v,"辆")}电动乘用车'
+                line+=f"（{value['per_hundred']}）"
+            amounts.append(value)
+            lines.append(line)
     title=f'{country}{name}'
     if not ids:return None,None,title+'，'+'，'.join(lines)+f'。库内最新记录年份为 {max(data)} 年。'
     if len(values)>=2:
@@ -125,7 +144,7 @@ def annual_answer(country,metrics,name,years,trend):
             else:lines.append('上年为零，无法计算同比增幅')
     item=dict(text=title+'，'+'，'.join(lines)+'。',source_ids=list(dict.fromkeys(ids)))
     if len(values)==len(selected):
-        item['measurement']=dict(market=country,metric=name,values=[dict(year=y,amount=display(v,UNITS[name])) for y,v in values.items()],
+        item['measurement']=dict(market=country,metric=name,values=amounts,
                                  change=lines[-1] if len(lines)>len(values) else '')
     return item,values,None
 
@@ -257,6 +276,14 @@ def quick_answer(body,rows):
     needs_gap=bool(re.search(GAP,q,re.I))
     policy=bool(re.search(POLICY,q,re.I))
     requested=intents(q)
+    if (getattr(body,'semantic',False) and len(names)==1 and not requested and not codes and not entry
+            and not policy and not needs_gap and not topics_for(q) and not price_request(q)):
+        from .semantic import suggests_sales_share
+        # Market and year are resolved separately and can dominate short embeddings.
+        topic=re.sub(YEAR+r'年?', '', raw.replace(names[0],'')).strip()
+        if suggests_sales_share(topic):
+            requested=[SHARE]
+            prep['semantic_metric']=SHARE
     if entry and not policy and requested and not needs_gap and SALES not in requested:
         requested.append(SALES)
     if entry and not requested and not policy:
@@ -331,7 +358,8 @@ def quick_answer(body,rows):
             if not period and len(requested)>1:
                 notes.append('各指标没有共同的完整连续两年。请按各项实际年份查看，不宜直接比较变化。')
         for name in requested:
-            item,values,note=annual_answer(country,metrics,name,period,trend)
+            item,values,note=annual_answer(country,metrics,name,period,trend,
+                                          per_hundred=bool(PER_HUNDRED.search(raw)))
             steps.append(dict(country=country,topic=name,stage='年度统计' if item else '未匹配',
                               source_id=item['source_ids'][0] if item else None))
             if note:notes.append(note)
@@ -417,7 +445,7 @@ def quick_answer(body,rows):
     structured_only=bool(breakdown or codes or price_request(q) or (answers and comparison and
                         not policy and not topics_for(q) and not re.search('原因|建议|策略|如何进入|消费者|研究',q)))
     related,engine=([], 'off') if structured_only else supplement(body,raw,names,rows,ids)
-    prep['semantic_status']=engine
+    prep['semantic_status']='hybrid' if prep.get('semantic_metric') else engine
     guide=lookup_guide(q,names,codes=codes,missing_gap=missing_gap,breakdown=breakdown,
                        requested=original_metrics,policy=policy,answered=bool(ids),mode=mode)
     if snapshot:snapshot['summary']=registration_text(snapshot)
@@ -475,7 +503,8 @@ def assist(body,rows):
     if quick['unsupported_breakdown']:
         quick['notice']='缺少对应统计口径，未调用模型。'
         return quick
-    if tariff_codes(context(body)[0]):
+    query=context(body)[0]
+    if tariff_codes(query):
         quick['notice']='指定税号只展示精确匹配的资料，未调用模型。'
         return quick
     if not quick['evidence'] and quick['query_preprocessing']['retrieval_steps']:
@@ -495,7 +524,12 @@ def assist(body,rows):
         quick['query_preprocessing']['plan']=plan
         quick['model_attempted']=True
     try:
-        bundle=EvidenceBundle.from_lookup(quick,body)
+        steps=quick['query_preprocessing']['retrieval_steps']
+        supplemental=[]
+        if (quick['related'] and len(quick['evidence'])<5
+                and not any(a.get('measurement') or a.get('retail') for a in quick['direct_answers'])):
+            supplemental=list(supporting_documents(query,quick['related'],steps))[:5-len(quick['evidence'])]
+        bundle=EvidenceBundle.from_lookup(quick,body,supplemental)
         annual=list(bundle.annual)
         result=answer_question(body,rows,require_target_evidence=True,bundle=bundle)
         if not result.get('direct_answers') and quick['direct_answers']:
@@ -509,7 +543,8 @@ def assist(body,rows):
         if any(item.get('retail') for item in quick['direct_answers']):
             result['direct_answers'].extend(item for item in quick['direct_answers'] if item.get('retail'))
             result['gaps']=list(dict.fromkeys(result['gaps']+[g for g in quick['gaps'] if '成交价' in g]))
-        result['related']=quick['related']
+        cited={r['id'] for r in result['evidence']}
+        result['related']=[r for r in quick['related'] if r['id'] not in cited]
         result['lookup_guide']=quick['lookup_guide']
         if bundle.missing or any('共同的完整连续两年' in g for g in quick['gaps']):
             result['gaps']=list(dict.fromkeys(result['gaps']+quick['gaps']))
@@ -517,8 +552,11 @@ def assist(body,rows):
         if annual:
             result['annual_metrics']=annual
         if bundle.records:
-            result['evidence']=list(bundle.records)
-            result['unreviewed_source_ids']=quick['unreviewed_source_ids']
+            result['evidence']=quick['evidence']+[r for r in supplemental if r['id'] in cited]
+            result['unreviewed_source_ids']=[r['id'] for r in result['evidence'] if r.get('reviewStatus')!='已人工复核']
+            for row in supplemental:
+                if row['id'] in cited:
+                    steps.append(dict(country=body.country,topic=row['title'],stage='语义补查',source_id=row['id']))
         result['query_preprocessing']=quick['query_preprocessing']
         return result
     except HTTPException as exc:
